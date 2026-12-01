@@ -31,6 +31,37 @@ A medium with `reorder_point = None` has no shortage trigger (standing only); `o
 #     "TCBS":           {"minimum_order_qnty": 4,  "plates_per_order": 7,  "order_frequency": None},
 # }
 
+SBA_UNIT_COST = 1.0  # Sheep's Blood Agar baseline unit cost (1.0x; set to actual $ per plate if desired)
+
+# Relative cost multipliers vs. Sheep's Blood Agar (1.0x)
+MEDIA_COST_MULTIPLIERS = {
+    "Blood_Agar":     1.0,
+    "Chocolate_Agar": 1.2,
+    "MacConkey":      1.0,
+    "CNA_Agar":       1.3,
+    "ChromeAgar":     2.5,
+    "GN_Broth":       1.5,
+    "ThayerMartin":   2.0,
+    "CT-SMAC":        2.2,
+    "HE_Agar":        1.4,
+    "Campy_CVA":      2.0,
+    "BCSA_Agar":      2.5,
+    "TCBS":           1.8,
+    "MTM":            2.0,
+}
+
+mult = MEDIA_COST_MULTIPLIERS.get(media, details.get("cost", 1.0))
+cfg[media] = {
+    **details,
+    "cost": float(SBA_UNIT_COST * mult),
+    "order_qty": order_qty,
+    "reorder_point": details.get("reorder_point"),
+    "order_frequency": freq,
+    "standing_order_qty": order_qty if freq else None,
+    "standing_order_interval_days": freq,
+}
+
+
 real_world_media_orders = {
     "Blood_Agar":     {"minimum_order_qnty": 80, "plates_per_order": 67, "order_frequency": 7},
     "MacConkey":      {"minimum_order_qnty": 50, "plates_per_order": 30, "order_frequency": 7},

@@ -116,6 +116,7 @@ def main():
     ap.add_argument("--minutes-per-rep", type=float, default=2.0, help="for the time estimate only")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--log_filename", default=None)
     a = ap.parse_args()
 
     import params_config.params_d3 as p
@@ -135,7 +136,7 @@ def main():
     out = Path(a.out_dir)
     base_dir = Path(a.baseline_dir) if a.baseline_dir else out / "_baseline"
     n_runs = len(plan) + (0 if a.baseline_dir else 1)
-    workers = a.workers or 4
+    workers = a.workers or os.cpu_count() or 4
     est_h = n_runs * math.ceil(a.iterations / workers) * a.minutes_per_rep / 60
     print(f"{len(plan)} sensitivity runs + baseline, {a.iterations} replications x {a.sim_days:g} days, seed {a.seed}; "
           f"about {est_h:.1f} h on {workers} workers at {a.minutes_per_rep:g} min per replication")

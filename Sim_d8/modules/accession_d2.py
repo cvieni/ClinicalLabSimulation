@@ -99,7 +99,7 @@ def _debug_bottleneck(label, **fields):
     print(f"DEBUG_BOTTLENECK [{label}] {' | '.join(parts)}")
 
 def process_accessioning(env, spec_id, spec_type, spec_cfg, resources, tracker, spec_priority, arrival_time, 
-                        routine_plating_store, accession_incoming_store):
+                        routine_plating_store, accession_incoming_store, is_preana_rejected=False):
 
     # ==========================================
     # 1c. CENTRAL PROCESSING & ACCESSIONING
@@ -134,7 +134,7 @@ def process_accessioning(env, spec_id, spec_type, spec_cfg, resources, tracker, 
         }
     
     yield accession_incoming_store.put(item)
-
+    
     # Monitor potential deadlocks on the event listener
     wait_start = env.now
     yield item['done_event'] # Block specimen process until batch tech finishes it
@@ -142,6 +142,10 @@ def process_accessioning(env, spec_id, spec_type, spec_cfg, resources, tracker, 
     
     if DEBUG_BOTTLENECKS and wait_duration > 120.0: # Alert if specimen waits > 2 hours for worker
         print(f"⚠️ HIGH LATENCY [{env.now:.1f}m] Specimen {spec_id} waited {wait_duration:.1f}m in store before accession completion!")
+
+    if is_preana_rejected:
+        tracker.log_event(spec_id, spec_type, EV.REJECTED_PREANA, env.now)
+        return
 
 
 

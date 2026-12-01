@@ -5,7 +5,7 @@ Analysis code matches on these exact strings instead of substrings such as "4." 
 run_metrics.build_results_frame() warns when an expected stage never appears in a run.
 """
 
-from Sim_d6.params_config import event_name as _EV
+from params_config import event_name as _EV
 
 STAGE_ARRIVED = _EV.ARRIVED
 STAGE_REJECTED_PREFIX = _EV.REJECTED_PREFIX

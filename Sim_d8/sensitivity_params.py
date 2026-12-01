@@ -28,6 +28,8 @@ PARAMS = [
          why="Weekend read slot shifted 1 h earlier / later."),
     dict(name="scheduled_reads_enabled", group="Reads & incubation", tier=2, lo=False, hi=None,
          why="Structural: random incubation duration (model B) instead of scheduled read slots (model A)."),
+     dict(name="incubation_1_time_avg", group="Reads & incubation", tier=2, lo=dict(scheduled_reads_enabled=False, incubation_1_time_avg=14.0), hi=dict(scheduled_reads_enabled=False, incubation_1_time_avg=22.0),
+          why="Mean random incubation time for BCx/body-fluid subcultures (Model B)."),
 
     # ---------------- culture outcomes and work-up cascade ----------------
     dict(name="positive_specimen_rate", group="Positivity & work-up", tier=1, rel=0.25, prob=True,

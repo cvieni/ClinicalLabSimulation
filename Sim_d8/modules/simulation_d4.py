@@ -45,9 +45,14 @@ from modules.run_metrics import build_results_frame
 # Project configuration
 from project_config import OUTPUT_PNG_DIR
 
+# specRNG function to improve sim speed
+from modules.specimen_process_d5 import _SpecRng
+
 
 def _initialize_environment(seed, sim_days):
     """Create the simulation environment and shared state objects used by all processing stages."""
+    _SpecRng.clear_pools()
+
     random.seed(seed)
     np.random.seed(seed)
     sim_minutes = sim_days * 24 * 60
@@ -71,6 +76,7 @@ def _initialize_environment(seed, sim_days):
         "priority_plating_store": priority_plating_store,
     }
     return env, tracker, inventory, active_counter, stores_to_track, sim_minutes
+
 
 
 def _initialize_resources(env, instrument_resources, shift_staffing_profile):
@@ -192,6 +198,7 @@ def run_simulation(sim_days=None, seed=None,
                    save_plots=True,
                    log_filename="sim_log_file.log",
                    export_diagnostics=None,
+                   compute_ai_features=False,
                    ):
     """Run one replication. parameter_overrides are applied for this run only and rolled back
     afterwards (see modules/param_overrides.py), so nothing leaks into the next run in a reused
@@ -201,13 +208,14 @@ def run_simulation(sim_days=None, seed=None,
     with scoped_overrides(parameter_overrides):
         return _run_simulation_impl(
             sim_days, seed, instrument_resources, shift_staffing_profile, initial_conditions_json,
-            set_progress, save_plots, log_filename, export_diagnostics,
+            set_progress, save_plots, log_filename, export_diagnostics, compute_ai_features,
         )
 
 
 def _run_simulation_impl(sim_days, seed, instrument_resources, shift_staffing_profile,
                          initial_conditions_json, set_progress, save_plots, log_filename,
-                         export_diagnostics):
+                         export_diagnostics,
+                         compute_ai_features=False):
     if shift_staffing_profile is None:
         shift_staffing_profile = SHIFT_STAFFING_PROFILE
     shift_staffing_profile = apply_staffing_changes(copy.deepcopy(shift_staffing_profile), getattr(p, 'scenario_staffing_json', ''))
@@ -291,21 +299,39 @@ def _run_simulation_impl(sim_days, seed, instrument_resources, shift_staffing_pr
     # EXECUTION LOOP
     # =========================================================
     original_stdout = sys.stdout
-    log_filepath = str(log_filename)
-
-    with open(log_filepath, "w", encoding="utf-8") as f:
+    #  ----- code to speed up ---> no writting to log
+    f = open(str(log_filename), "w", encoding="utf-8") if log_filename else open(os.devnull, "w")
+    try:
         sys.stdout = f
-        print(f"=== Simulation Log Started for {sim_days} Days ({sim_minutes} mins) ===")
-        print(f"Seed: {seed} | Peak worker pool: accession={max_accession_techs}, plating={max_plating_techs}")
-        print(f"TTP sources: {p.TTP_SOURCE}")
-
-        try:
-            _run_simulation_steps(env, resources, sim_minutes, set_progress, num_steps=20)
+        if log_filename:
+            print(f"=== Simulation Log Started for {sim_days} Days ({sim_minutes} mins) ===")
+            print(f"Seed: {seed} | Peak worker pool: accession={max_accession_techs}, plating={max_plating_techs}")
+            print(f"TTP sources: {p.TTP_SOURCE}")
+        _run_simulation_steps(env, resources, sim_minutes, set_progress, num_steps=20)
+        if log_filename:
             print(f"=== Simulation Completed at Sim Time {env.now:.1f} min ===")
-        finally:
-            sys.stdout = original_stdout
+    finally:
+        sys.stdout = original_stdout
+        f.close()
 
-    print(f"Simulation run complete. Debug log saved to: {os.path.abspath(log_filename)}")
+    if log_filename:
+        print(f"Simulation run complete. Debug log saved to: {os.path.abspath(log_filename)}")
+
+    # Old code to write directly to log ----
+    # log_filepath = str(log_filename)
+    # with open(log_filepath, "w", encoding="utf-8") as f:
+    #     sys.stdout = f
+    #     print(f"=== Simulation Log Started for {sim_days} Days ({sim_minutes} mins) ===")
+    #     print(f"Seed: {seed} | Peak worker pool: accession={max_accession_techs}, plating={max_plating_techs}")
+    #     print(f"TTP sources: {p.TTP_SOURCE}")
+
+    #     try:
+    #         _run_simulation_steps(env, resources, sim_minutes, set_progress, num_steps=20)
+    #         print(f"=== Simulation Completed at Sim Time {env.now:.1f} min ===")
+    #     finally:
+    #         sys.stdout = original_stdout
+
+    # print(f"Simulation run complete. Debug log saved to: {os.path.abspath(log_filename)}")
 
     inventory.finalize(sim_minutes)
 
@@ -352,7 +378,18 @@ def _run_simulation_impl(sim_days, seed, instrument_resources, shift_staffing_pr
                       f"(right-censored). Increase cooldown_days or sim_days.")
 
     try:
-        df_ai_features = export_ai_training_dataset(df_raw, df_state, tracker)
+        # df_ai_features = export_ai_training_dataset(df_raw, df_state, tracker)
+
+        df_ai_features = pd.DataFrame()
+        if compute_ai_features:
+            try:
+                df_ai_features = export_ai_training_dataset(df_raw, df_state, tracker)
+            except Exception:
+                traceback.print_exc()
+                warnings.warn("export_ai_training_dataset failed (traceback above); returning empty AI features.")
+                df_ai_features = pd.DataFrame()
+
+
     except Exception:
         # Do not swallow silently: a broken export used to look identical to "no features".
         traceback.print_exc()

@@ -67,6 +67,7 @@ ap.add_argument("--force", action="store_true")
 ap.add_argument("--results-dir", default="results_experiments")
 ap.add_argument("--mc-script", default="run_montecarlo_and_plot.py")
 ap.add_argument("--mc-args", default="", help='extra args passed through, e.g. "--initial-conditions none"')
+ap.add_argument("--log_filename", default=None)
 a = ap.parse_args()
 
 for q in a.quick:

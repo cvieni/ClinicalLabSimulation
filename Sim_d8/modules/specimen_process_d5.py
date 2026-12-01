@@ -27,23 +27,98 @@ from params_config.specimen_config_d2 import SPECIMEN_TYPES, resolve_specimen_tu
 # ==================================================================================
 # Randomness: one independent stream per specimen
 # ==================================================================================
-class _SpecRng:
-    """Per-specimen random streams keyed by (run seed, type, id).
+# class _SpecRng:
+#     """Per-specimen random streams keyed by (run seed, type, id).
 
-    With the old global random.seed(), adding or removing ONE draw anywhere shifted every
-    later draw in the run, so two scenarios could never share random numbers. Now a change
-    to one specimen's logic only changes that specimen's draws, which makes paired
-    (common-random-number) scenario comparisons possible.
-    Limitation: submodules (accession, MALDI, ...) still draw from the global generator.
-    env.run_seed is set in run_simulation; there is deliberately no default.
-    """
+#     With the old global random.seed(), adding or removing ONE draw anywhere shifted every
+#     later draw in the run, so two scenarios could never share random numbers. Now a change
+#     to one specimen's logic only changes that specimen's draws, which makes paired
+#     (common-random-number) scenario comparisons possible.
+#     Limitation: submodules (accession, MALDI, ...) still draw from the global generator.
+#     env.run_seed is set in run_simulation; there is deliberately no default.
+#     """
+#     __slots__ = ("py", "np", "arrival_time")
+
+#     def __init__(self, env, spec_type, spec_id):
+#         key = f"{env.run_seed}:{spec_type}:{spec_id}"
+#         self.arrival_time = None
+#         self.py = random.Random(key)                              # str seeds are hashed deterministically
+#         self.np = np.random.default_rng(zlib.crc32(key.encode("utf-8")))
+
+# Replace _SpecRng in specimen_process_d5.py with this vectorized pool:
+
+class _VectorizedRngStream:
+    """Lightweight per-specimen RNG backed by vectorized NumPy blocks (preserves CRN per spec_id)."""
+    __slots__ = ("_buf", "_idx", "_seed", "arrival_time")
+
+    def __init__(self, buf: np.ndarray, seed: int):
+        self._buf = buf
+        self._idx = 0
+        self._seed = seed
+        self.arrival_time = None
+
+    def random(self) -> float:
+        i = self._idx
+        if i < len(self._buf):
+            self._idx = i + 1
+            return float(self._buf[i])
+        # Fallback if a rare specimen needs >16 draws
+        self._seed = (self._seed * 6364136223846793005 + 1442695040888963407) & 0xFFFFFFFFFFFFFFFF
+        return (self._seed >> 11) * (1.0 / 9007199254740992.0)
+
+    def uniform(self, a: float, b: float) -> float:
+        return a + (b - a) * self.random()
+
+    def randint(self, a: int, b: int) -> int:
+        return a + int(self.random() * (b - a + 1))
+
+    def lognormal(self, mu: float, sigma: float) -> float:
+        # Box-Muller transform from two vectorized uniforms (avoids scalar np.random.Generator overhead)
+        u1 = max(self.random(), 1e-12)
+        u2 = self.random()
+        z = np.sqrt(-2.0 * np.log(u1)) * np.cos(2.0 * np.pi * u2)
+        return float(np.exp(mu + sigma * z))
+
+
+class _SpecRng:
+    """Drop-in replacement for _SpecRng using pre-allocated vectorized NumPy blocks."""
     __slots__ = ("py", "np", "arrival_time")
+    _DRAWS_PER_SPEC = 16
+    _BATCH_SPECS = 2048
+    _pools: dict = {}
+
+    @classmethod
+    def clear_pools(cls):
+        cls._pools.clear()
+
+    @classmethod
+    def _get_stream(cls, run_seed, spec_type, spec_id, stream_tag="main", draws_per_spec=16):
+        pool_key = (run_seed, spec_type, stream_tag)
+        pool = cls._pools.get(pool_key)
+        if pool is None:
+            seed_int = zlib.crc32(f"{run_seed}:{spec_type}:{stream_tag}".encode("utf-8"))
+            pool = {"gen": np.random.default_rng(seed_int), "blocks": {}}
+            cls._pools[pool_key] = pool
+
+        block_idx = spec_id // cls._BATCH_SPECS
+        offset = (spec_id % cls._BATCH_SPECS) * draws_per_spec
+        block = pool["blocks"].get(block_idx)
+        if block is None:
+            block = pool["gen"].random((cls._BATCH_SPECS * draws_per_spec,))
+            pool["blocks"][block_idx] = block
+
+        seed_fallback = zlib.crc32(f"{run_seed}:{spec_type}:{spec_id}:{stream_tag}".encode("utf-8"))
+        return _VectorizedRngStream(block[offset : offset + draws_per_spec], seed_fallback)
 
     def __init__(self, env, spec_type, spec_id):
-        key = f"{env.run_seed}:{spec_type}:{spec_id}"
+        stream = self._get_stream(env.run_seed, spec_type, spec_id, "main", self._DRAWS_PER_SPEC)
+        self.py = stream
+        self.np = stream
         self.arrival_time = None
-        self.py = random.Random(key)                              # str seeds are hashed deterministically
-        self.np = np.random.default_rng(zlib.crc32(key.encode("utf-8")))
+
+    @classmethod
+    def priority_stream(cls, env, spec_type, spec_id):
+        return cls._get_stream(env.run_seed, spec_type, spec_id, "priority", 2)
 
 
 # ==================================================================================
@@ -65,13 +140,29 @@ def _tuned(env, spec_cfg, key):
     return float(getattr(p, key) if v is None else v)
 
 
+# def _get_specimen_flags(spec_type, spec_cfg):
+#     return {
+#         "is_blood_culture": spec_type.upper().startswith("BCX") or spec_cfg.get("is_blood_culture", False),
+#         "is_body_fluid": spec_type.upper().startswith("BODYFLUID") or spec_cfg.get("is_BodyFluid", False),
+#         "is_stool_culture": spec_type.upper().startswith("STOOL") or spec_cfg.get("is_stool", False),
+#         "is_urine_culture": spec_type.upper().startswith("URINE") or spec_cfg.get("is_urine", False),
+#     }
+
+# Cache specimen flags to improve speed
+_SPECIMEN_FLAGS_CACHE: dict = {}
 def _get_specimen_flags(spec_type, spec_cfg):
-    return {
-        "is_blood_culture": spec_type.upper().startswith("BCX") or spec_cfg.get("is_blood_culture", False),
-        "is_body_fluid": spec_type.upper().startswith("BODYFLUID") or spec_cfg.get("is_BodyFluid", False),
-        "is_stool_culture": spec_type.upper().startswith("STOOL") or spec_cfg.get("is_stool", False),
-        "is_urine_culture": spec_type.upper().startswith("URINE") or spec_cfg.get("is_urine", False),
-    }
+    flags = _SPECIMEN_FLAGS_CACHE.get(spec_type)
+    if flags is None:
+        up = spec_type.upper()
+        flags = {
+            "is_blood_culture": up.startswith("BCX") or spec_cfg.get("is_blood_culture", False),
+            "is_body_fluid": up.startswith("BODYFLUID") or spec_cfg.get("is_BodyFluid", False),
+            "is_stool_culture": up.startswith("STOOL") or spec_cfg.get("is_stool", False),
+            "is_urine_culture": up.startswith("URINE") or spec_cfg.get("is_urine", False),
+        }
+        _SPECIMEN_FLAGS_CACHE[spec_type] = flags
+    return flags
+
 
 
 # ==================================================================================
@@ -89,22 +180,44 @@ def _truncated_lognormal(rng_np, mean, sd, lo, hi, tries=200):
             return float(x)
     return float(min(max(mean, lo), hi))
 
-
+# Cached read time for improved speed --------------
+_READ_HOURS_CACHE: dict = {}
 def _next_read_time(t_min):
-    """First scheduled plate-read slot at or after sim time t_min (minutes).
+    """First scheduled plate-read slot at or after sim time t_min (minutes)."""
+    key = (tuple(p.plate_read_hours_weekday), tuple(p.plate_read_hours_weekend))
+    cached = _READ_HOURS_CACHE.get(key)
+    if cached is None:
+        cached = (tuple(sorted(float(h) * 60.0 for h in key[0])),
+                  tuple(sorted(float(h) * 60.0 for h in key[1])))
+        _READ_HOURS_CACHE[key] = cached
+    wkday_mins, wkend_mins = cached
 
-    Slots come from p.plate_read_hours_weekday / _weekend. Sim t=0 is midnight on weekday
-    p.sim_start_weekday (0=Mon) -- keep that consistent with your shift manager.
-    """
     day0 = int(t_min // 1440)
+    start_wd = int(p.sim_start_weekday)
     for d in range(day0, day0 + 8):
-        weekday = (int(p.sim_start_weekday) + d) % 7
-        hours = p.plate_read_hours_weekend if weekday >= 5 else p.plate_read_hours_weekday
-        for h in sorted(hours):
-            slot = d * 1440 + float(h) * 60.0
+        hours = wkend_mins if ((start_wd + d) % 7) >= 5 else wkday_mins
+        base = d * 1440.0
+        for h_min in hours:
+            slot = base + h_min
             if slot >= t_min:
                 return slot
     raise RuntimeError("No plate-read slot within 8 days: check plate_read_hours_weekday/weekend")
+
+# def _next_read_time(t_min):
+#     """First scheduled plate-read slot at or after sim time t_min (minutes).
+
+#     Slots come from p.plate_read_hours_weekday / _weekend. Sim t=0 is midnight on weekday
+#     p.sim_start_weekday (0=Mon) -- keep that consistent with your shift manager.
+#     """
+#     day0 = int(t_min // 1440)
+#     for d in range(day0, day0 + 8):
+#         weekday = (int(p.sim_start_weekday) + d) % 7
+#         hours = p.plate_read_hours_weekend if weekday >= 5 else p.plate_read_hours_weekday
+#         for h in sorted(hours):
+#             slot = d * 1440 + float(h) * 60.0
+#             if slot >= t_min:
+#                 return slot
+#     raise RuntimeError("No plate-read slot within 8 days: check plate_read_hours_weekday/weekend")
 
 
 _INCUBATION_KINDS = {
@@ -374,18 +487,35 @@ def _specimen_workflow(env, spec_id, spec_type, resources, inventory, tracker,
     stat_fraction = float(spec_cfg.get("stat_fraction", 0.0) or 0.0)
     is_stat_order = stat_fraction > 0.0 and rng.py.random() < stat_fraction
     # Category mix is drawn from its own stream so it never shifts the other per-specimen draws.
+    # spec_priority = get_specimen_priority(spec_cfg, is_stat=is_stat_order,
+    #                                       rng=random.Random(f"{env.run_seed}:{spec_type}:{spec_id}:priority"))
+    # ----- Pooled priority stream to improve speed
     spec_priority = get_specimen_priority(spec_cfg, is_stat=is_stat_order,
-                                          rng=random.Random(f"{env.run_seed}:{spec_type}:{spec_id}:priority"))
+                                          rng=_SpecRng.priority_stream(env, spec_type, spec_id))
 
+
+    # ---- 0. order placed & pre-arrival drop-off ------------------------------------
+    tracker.log_event(spec_id, spec_type, EV.ORDERED, env.now)
+
+    # GLOBAL DEFUALT REJECTION RATE ----- (rejection_percent = 2%)
+    # Modelling Orders that dont complete, specimens not collected, etc.
+    if rng.py.random() < p.Order_rejection_percent:
+        tracker.log_event(spec_id, spec_type, EV.REJECTED_ORDER, env.now)
+        return
+    
     # ---- 1. arrival & pre-analytical rejection --------------------------------------
     tracker.log_event(spec_id, spec_type, EV.ARRIVED, env.now)
-    if rng.py.random() < p.rejection_percent:
-        tracker.log_event(spec_id, spec_type, EV.REJECTED, env.now)
-        return
+
 
     # ---- 1c. accessioning -----------------------------------------------------------
+    # Per Specimen REJECTION RATE ----- 
+    # Modelling orders that are processed by accessioning (require labor), but then are mislabelled or other preanalytical issue
+    is_preana_rejected = rng.py.random() < float(spec_cfg.get("rejection_percent", 0.0))
+    
     yield from process_accessioning(env, spec_id, spec_type, spec_cfg, resources, tracker, spec_priority,
-                                    arrival_time, routine_plating_store, accession_incoming_store)
+                                    arrival_time, routine_plating_store, accession_incoming_store, is_preana_rejected)
+    if is_preana_rejected:
+        return
 
     spec_priority = _downstream_priority(spec_priority, spec_cfg)
 

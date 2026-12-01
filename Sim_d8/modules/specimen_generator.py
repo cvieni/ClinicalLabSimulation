@@ -85,7 +85,17 @@ def specimen_generator(env, full_id, spec_type, resources, inventory, tracker, a
     spec_id = 0
     spec_cfg = SPECIMEN_TYPES[spec_type]
     raw_weights = spec_cfg["hourly_arrival_weights"]
-    daily_vol = apply_volume_scenario(spec_type, spec_cfg["daily_volume_mean"], getattr(p, "scenario_volume_json", ""))
+    base_daily_vol = apply_volume_scenario(spec_type, spec_cfg["daily_volume_mean"], getattr(p, "scenario_volume_json", ""))
+
+    # Assuming that Order_rejection_percent of specimens are ordered, but then never actually make it to the lab
+    # This is due to mis order, bad collection, etc. 
+    # They would NOT BE ACCESSIONED (so would not be in our database)
+    # To account for these ----> Inflate order generation so that after p.Order_rejection_percent (e.g. 2%) drop out before reaching the lab,
+    # the remaining volume reaching accessioning equals the calibrated daily_volume_mean.
+    order_rej = float(getattr(p, "Order_rejection_percent", 0.0) or 0.0)
+    if not (0.0 <= order_rej < 1.0):
+        raise ValueError(f"Order_rejection_percent must be in [0, 1), got {order_rej}")
+    daily_vol = base_daily_vol / (1.0 - order_rej)
 
     while True:
         # Dynamically fetch current 24-hr weights based on simulation time (env.now)

@@ -16,11 +16,16 @@ def extract_run_stochastic_metrics(df_raw: pd.DataFrame, total_specimens: int) -
             "param_BCx_positivity": 0.0,
             "param_BdyFluid_positivity": 0.0,
             "param_rejection_percent": 0.0,
+            "PreAnalytic_rejection_percent": 0.0
         }
 
     # 1. Calculate observed rejection rate
     rejections = df_raw["Stage"].astype(str).str.startswith(EV.REJECTED_PREFIX).sum() if "Stage" in df_raw.columns else 0
     rejection_rate = rejections / total_specimens if total_specimens > 0 else 0.0
+
+    arrived_specimens = (df_raw["Stage"].astype(str).str.startswith(EV.ARRIVED).sum() if "Stage" in df_raw.columns  else 0)
+    pre_ana_rejections = df_raw["Stage"].astype(str).str.startswith(EV.REJECTED_PREANA).sum() if "Stage" in df_raw.columns else 0
+    rejection_rate_PreAna = pre_ana_rejections / arrived_specimens if arrived_specimens > 0 else 0.0
 
     # 2. Calculate observed Blood Culture positivity rate
     bcx_events = df_raw[df_raw["Stage"].isin([EV.BACTEC_POSITIVE, EV.BACTEC_NEGATIVE])] if "Stage" in df_raw.columns else pd.DataFrame()
@@ -32,6 +37,7 @@ def extract_run_stochastic_metrics(df_raw: pd.DataFrame, total_specimens: int) -
     return {
         "param_BCx_positivity": bcx_positivity_rate,
         "param_rejection_percent": rejection_rate,
+        "PreAnalytic_rejection_percent": rejection_rate_PreAna
     }
 
 

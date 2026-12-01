@@ -1,6 +1,5 @@
 
 
-
 # RUN BASELINE FIRST
 python run_scenarios.py --only baseline --iterations 30 --sim-days 60 --seed 42
 # or with python run_montecarlo_and_plot.py --iterations 30 --sim-days 60 --seed 42 --out results_experiments/mc_gerada_gram
@@ -23,6 +22,23 @@ python run_sensitivity.py --iterations 30 --sim-days 60 --seed 42 --baseline-dir
 # Run for stage decomposition
 python run_montecarlo_and_plot.py --iterations 30 --sim-days 60 --seed 42 --out results_experiments/scn_baseline_stages --save-stages
 
+
+
+# ------------- ML pipeline ---------------------------
+# 1. Generate 256 Sobol training points x 2 replications (512 DES runs + 6 baseline runs)
+python run_ml_pipeline.py gen --n 256 --reps 2 --workers 8 --out-dir ml_out
+
+# 2. Train the 400-tree Random Forest surrogate & compute 5-fold CV R2 / MAE
+python run_ml_pipeline.py train --out-dir ml_out
+
+# 3. Validate generalization on an independent held-out Sobol test set (N=32)
+python run_ml_pipeline.py validate --n 32 --workers 8 --out-dir ml_out
+
+# 4. Forecast an unmitigated supply disruption (e.g., 80% Blood Agar cut for 10 days starting Day 20)
+python run_ml_pipeline.py forecast --out-dir ml_out --media Blood_Agar --start-day 20 --duration 10 --severity 0.8
+
+# 5. Screen 30,000 candidate responses & re-run top 4 finalists in SimPy (5 reps each)
+python run_ml_pipeline.py recommend --out-dir ml_out --media Blood_Agar --start-day 20 --duration 10 --severity 0.8 --tol-pct 10 --abort-cap 5 --n-candidates 30000 --verify 4 --verify-reps 5 --workers 8
 
 
 

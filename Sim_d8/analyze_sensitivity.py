@@ -88,7 +88,18 @@ def main():
     base = rl.load_source(src(base_dir, "baseline"), use_cache=not a.recompute)
     types = eligible_types(base["summary"], a.min_n, set(a.exclude))
     print(f"baseline: {base['summary']['rep'].nunique()} replications; {len(types)} types in the averages: {types}")
-    obs = pd.read_csv(a.obs) if a.obs else None
+
+    # obs = pd.read_csv(a.obs) if a.obs else None
+
+    obs = None
+    if a.obs:
+        obs = pd.read_csv(a.obs)
+        cmap = {c.lower(): c for c in obs.columns}
+        t_col = next(cmap[k] for k in ("type", "specimen_type", "specimen") if k in cmap)
+        p50_col = next(cmap[k] for k in ("p50", "obs_p50", "tat50", "tat_p50", "median") if k in cmap)
+        p95_col = next(cmap[k] for k in ("p95", "obs_p95", "tat95", "tat_p95") if k in cmap)
+        obs = obs[[t_col, p50_col, p95_col]].rename(columns={t_col: "Type", p50_col: "P50", p95_col: "P95"})
+        obs = obs.groupby("Type", as_index=False)[["P50", "P95"]].mean()
 
     meta = {e["name"]: e for e in PARAMS}
     import json

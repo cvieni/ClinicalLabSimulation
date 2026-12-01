@@ -201,7 +201,25 @@ max_wait=10
 # Operational/Global Parameters
 # ==============================================================================
 # 1. preprocessing -----
-rejection_percent = 0.02      # 2% of samples are rejected before processing
+Order_rejection_percent = 0.02      # 2% of samples are rejected before processing
+
+# From the literature:
+# ---> 5.15% of blood samples rejected from clinical hematology lab # https://assets.cureus.com/uploads/original_article/pdf/134932/20230302-28361-mvu9w9.pdf ; # An Overview of Complete Blood Count Sample
+# Rejection Rates in a Clinical Hematology Laboratory Due to Various Preanalytical Errors; Noor et al 2023
+# ---> 4220 micro specimens rejected, vs. 14290 chemistry specimens rejected. No total volumes given to calculate percent...
+# Evaluation of specimen rejection rates in the preanalytical phase and nurses’ experiences: a mixed design study; Guner et al, 2025
+# https://link.springer.com/article/10.1186/s12912-025-03426-w
+# ---> 2,181,162 tests requested; 1.862.038 (85.4%) sent to micro lab;
+# - Bcx contamination rate = 5.6%; UC contamination rate: 12.4%
+# - Total rejection percent = 0.1%
+# Quality Data and Errors in a Tertiary Microbiology Laboratory (2017-2020): “The Good, the Bad and the Ugly
+# https://hamidiyemedj.com/article/10.4274/hamidiyemedj.galenos.2023.88700.pdf
+# ---> 1.2% of samples (485 / 38095) were "faulty in the laboratory"
+# nalysis on the Errors in the Pre-analytical Process in a Clinical Microbiology Laboratory ;; Akalin & Veranyurt
+# https://d1wqtxts1xzle7.cloudfront.net/63706690/4-Akalin_B_and_Veranyurt_U._Analysis_on_the_Errors_in_the_Pre-analytical_Process_in_a_Clinical_Microbiology_Laboratory20200622-2067-19ey-libre.pdf?1592841378=&response-content-disposition=inline%3B+filename%3DAnalysis_on_the_Errors_in_the_Pre_analyt.pdf&Expires=1796135172&Signature=JEhGWnpvXKYetzfkQKB6hsdCowz0m3QMqSvMeK7ISTpGZh~USl2GLJbkVYQOYrzMISDAyKQiMWJ-c6PPHjaRNuLiEBk6PG7l4DL4pfsU-Ml0k-kHrEKGPA-ko4DEeZfw88gEQgIbHIRsWde~jkqUh6pCF101SLUNBdlZAADKlY0EOVrRG~BKI37453qN9J6Turs~UqF0aWqESq36dEhp0hDf43A79M4P3-sQ0SJgdmafTQzdTGTe28V4Yhd3HMaoYBHaopNNuvP7vSQuwHSWBiw7JsTP5qpg8uZ54i118TJqgX7I6G2-0-AMH349bURB5R2GI8nR8auDy6IvcJiYbQ__&Key-Pair-Id=APKAJLOHF5GGSLRBV4ZA
+# ---> 186 / 1240 (15%) of samples with pre analytical errosr
+# Pradhan; 2023 - from indai
+# https://cmegeriatricmed.co.uk/article/common-pre-analytical-errors-in-microbiology-samples-an-observational-study-1310/
 
 # 2. Check and consume inventory
 inventory_stockout_recheck = 480 # recheck delivery
@@ -236,11 +254,11 @@ read_min_incubation_repeat_hours = 12.0    # repeat-workup subcultures (5b)
 incubation_1_time_avg = 18.0   # blood / body fluid plate
 incubation_1_time_sd = 4.0
 # incubation_1_time_sd = 6.0
-# incubation_1_time_min = 6.0
+incubation_1_time_min = 10.0
 incubation_2_time_avg = 18.0   # repeat workup plate
 incubation_2_time_sd = 2.0
 # incubation_2_time_sd = 6.0
-# incubation_2_time_min = 6.0
+incubation_2_time_min = 10.0
 
 # Routine Urine, Wound, Tissu
 avg_incubation_time_Other = 16.0   # routine direct plating

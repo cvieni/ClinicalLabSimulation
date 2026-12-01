@@ -27,9 +27,13 @@ import warnings
 # ----------------------------------------------------------------------------------------------
 # 1. Arrival, rejection, priority
 # ----------------------------------------------------------------------------------------------
+ORDERED = "0. Ordered" # pre-order cancellation/non-preanalytical cancellations (set at 2%)
 ARRIVED = "1. Arrived"                         # analysis matches by PREFIX: initial-state loader logs "1. Arrived (Initial State)"
-REJECTED = "1b. Rejected (Pre-Analytical)"
+
 REJECTED_PREFIX = "1b. Rejected"
+REJECTED_ORDER = f"{REJECTED_PREFIX} (Ordered-Collection)"
+REJECTED_PREANA = f"{REJECTED_PREFIX} (Pre-Analytical)"
+
 PRIORITY_STAT = "1a. Priority: STAT"           # logged once per specimen, right before the pre-accession hold
 PRIORITY_ROUTINE = "1a. Priority: Routine"
 PRIORITY_PREFIX = "1a. Priority"

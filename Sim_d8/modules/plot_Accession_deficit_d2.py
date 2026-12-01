@@ -25,8 +25,12 @@ import pandas as pd
 # Exact stage names from accession_d2.py / specimen_process. startswith() is deliberate:
 # "1. Arrived" does NOT match "1c. Arrived at Pre-Accession Hold" but does match
 # "1. Arrived (Initial State)" from the initial-conditions loader.
-from Sim_d6.params_config import event_name as EV
-ARRIVED, REJECTED, IN_STORE = EV.ARRIVED, EV.REJECTED_PREFIX, EV.ACCESSION_STORE_WAIT
+from params_config import event_name as EV
+
+ORDERED, ARRIVED, REJECTED_ORDER, REJECTED_PREANA, IN_STORE = (
+    EV.ORDERED, EV.ARRIVED, EV.REJECTED_ORDER, EV.REJECTED_PREANA, EV.ACCESSION_STORE_WAIT
+)
+
 TOUCH_START, TOUCH_DONE = EV.ACCESSION_START, EV.ACCESSION_DONE
 
 
@@ -52,20 +56,28 @@ def accession_series(df_raw, step_min: float = 30.0) -> pd.DataFrame:
     """Cumulative counts and inventories on a regular grid (also handy for your own analysis)."""
     df = pd.DataFrame(df_raw) if not isinstance(df_raw, pd.DataFrame) else df_raw
     tcol, scol = _columns(df)
+    ordered = _times(df, tcol, scol, ORDERED)
     arrived = _times(df, tcol, scol, ARRIVED)
-    rejected = _times(df, tcol, scol, REJECTED)
+    rejected_order = _times(df, tcol, scol, REJECTED_ORDER)
+    rejected_preana = _times(df, tcol, scol, REJECTED_PREANA)
     in_store = _times(df, tcol, scol, IN_STORE)
     started = _times(df, tcol, scol, TOUCH_START)
     done = _times(df, tcol, scol, TOUCH_DONE)
 
     grid = np.arange(0.0, float(df[tcol].max()) + step_min, step_min)
-    A, R, S, T, D = (_cum(x, grid) for x in (arrived, rejected, in_store, started, done))
+    O, A, R_ord, R_pre, S, T, D = (
+        _cum(x, grid) for x in (ordered, arrived, rejected_order, rejected_preana, in_store, started, done)
+    )
+
     return pd.DataFrame({
         "Day": grid / 1440.0,
+        "cum_ordered": O,
         "cum_arrived": A,
+        "cum_rejected_order": R_ord,
+        "cum_rejected_preana": R_pre,
         "cum_entered_store": S,
         "cum_accessioned": D,
-        "in_preaccession_hold": A - R - S,     # delay, no tech involved
+        "in_preaccession_hold": A - S,         # all arrived specimens either enter hold or are in-flight to store
         "store_backlog": S - T,                # waiting for an accession tech  <- the real queue
         "being_touched": T - D,
     })
@@ -79,6 +91,7 @@ def plot_accession_deficit(df_raw, output_path: str = "output_pngs/accession_def
     ts = accession_series(df, step_min)
 
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(12, 9), dpi=200, sharex=True)
+    ax1.plot(ts["Day"], ts["cum_ordered"], "-.", color="#7f7f7f", lw=1.8, label="Cumulative ordered (incl. pre-lab canceled)")
     ax1.plot(ts["Day"], ts["cum_arrived"], "--", color="#1f77b4", lw=2, label="Cumulative arrived (lab)")
     ax1.plot(ts["Day"], ts["cum_entered_store"], ":", color="#2ca02c", lw=2, label="Cumulative entered accession store (after hold)")
     ax1.plot(ts["Day"], ts["cum_accessioned"], "-", color="black", lw=2.5, label="Cumulative accessioned")

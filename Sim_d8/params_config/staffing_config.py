@@ -52,3 +52,24 @@ SHIFT_STAFFING_PROFILE = {
                             "plating_capacity": 1}
     }
 }
+
+Length_of_shift = 8
+Technologist_cost = 10
+Technician_cost = 15
+Supervisor_cost = 20
+
+STAFFING_COSTS_PROFILE = {
+    # Low Cost - Technologist ($10/hr * 8 hr shift = $80/shift)
+    "tech_accession":       Length_of_shift * Technologist_cost,
+    "tech_plating":         Length_of_shift * Technologist_cost,
+    "tech_float_accession": Length_of_shift * Technologist_cost,
+    # Medium Cost - Technician ($15/hr * 8 hr shift = $120/shift)
+    "tech_blood":           Length_of_shift * Technician_cost,
+    "tech_urine":           Length_of_shift * Technician_cost,
+    "tech_new":             Length_of_shift * Technician_cost,
+    "tech_routine":         Length_of_shift * Technician_cost,
+    "tech_stool":           Length_of_shift * Technician_cost,
+    # High Cost - Supervisor/Manager & Tech specialist ($20/hr * 8 hr shift = $160/shift)
+    "tech_supervisor":      Supervisor_cost * Length_of_shift,
+    "tech_float_newroutine": Supervisor_cost * Length_of_shift,
+}

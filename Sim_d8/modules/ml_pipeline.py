@@ -21,20 +21,31 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from params_config.staffing_config import STAFFING_COSTS_PROFILE
+from params_config.media_config import MEDIA_CONFIG, SBA_UNIT_COST
+
 # ----------------------------------------------------------------------------------------------------------
 # Editable assumptions (review these!)
 # ----------------------------------------------------------------------------------------------------------
 PRIORITY_TYPES = ["BCx", "BodyFluid", "Bone_Cx", "Tissue", "Urine_Invasive", "Resp_CystFibrosis"]   # protected by 'reserve'
 SPARE_DROP = {"CNA_Agar": ["Wound", "Wound_Genital", "Respiratory", "Tissue", "Bone_Cx"],           # optional media that may be
               "ChromeAgar": ["Urine_NonInvasive"]}                                                   # skipped when sparing
+
+# Staff assumptions ----------
 STAFF_BENCHES = {"accession": "tech_accession", "plating": "tech_plating", "new": "tech_new", "routine": "tech_routine"}
 STAFF_SHIFTS = {"day": "Day", "eve": "Evening"}
-STAFF_COST_PER_TECH_SHIFT = 450.0      # $ per added tech per 8 h shift (placeholder: put your loaded rate)
+STAFF_SHIFT_COSTS = {b: float(STAFFING_COSTS_PROFILE.get(key))
+                     for b, key in STAFF_BENCHES.items()}
+
+# Media assumptions ----------
+MEDIA_UNIT_COSTS = {m: float(cfg.get("cost", SBA_UNIT_COST)) for m, cfg in MEDIA_CONFIG.items()}
 EXPEDITE_FEE_PER_ORDER = 150.0         # $ fixed fee per emergency order
+DEFAULT_MEDIA = ["Blood_Agar", "MacConkey", "CNA_Agar", "Chocolate_Agar", "ThayerMartin", "ChromeAgar"]
+
 VOLUME_GRID = [1.0, 1.1, 1.2]
 MIN_GROUP_N = 30                       # a specimen group needs >= this many completions per replication to be constrained
 MIN_N = 10
-DEFAULT_MEDIA = ["Blood_Agar", "MacConkey", "CNA_Agar", "Chocolate_Agar", "ThayerMartin", "ChromeAgar"]
+
 
 # (name, low, high, integer?)
 SCENARIO_NUM = [("start_day", 15, 30, True), ("duration_days", 3, 21, True), ("severity", 0.3, 1.0, False)]
@@ -50,9 +61,12 @@ NO_RESPONSE = {n: 0 for n in RESPONSE_NAMES} | {"exp_lead_days": 1.0, "exp_trigg
 # point <-> overrides
 # ----------------------------------------------------------------------------------------------------------
 def staffing_cost(pt):
-    n = sum(pt[f"staff_{b}_{s}"] for b in STAFF_BENCHES for s in STAFF_SHIFTS)
-    return float(n * STAFF_COST_PER_TECH_SHIFT * pt["duration_days"])
-
+    total = 0.0
+    for b in STAFF_BENCHES:
+        bench_rate = STAFF_SHIFT_COSTS[b]
+        n_added = sum(pt[f"staff_{b}_{s}"] for s in STAFF_SHIFTS)
+        total += n_added * bench_rate * pt["duration_days"]
+    return float(total)
 
 def to_overrides(pt, disrupt=True):
     ops = []
@@ -671,6 +685,7 @@ def main(argv=None):
     ap.add_argument("--top", type=int, default=8)
     ap.add_argument("--verify", type=int, default=4, help="recommend: re-run this many finalists in the simulator (0 = skip)")
     ap.add_argument("--verify-reps", type=int, default=5)
+    ap.add_argument("--log_filename", default=None)
     a = ap.parse_args(argv)
     Path(a.out_dir).mkdir(parents=True, exist_ok=True)
     {"gen": cmd_gen, "train": cmd_train, "forecast": cmd_forecast, "recommend": cmd_recommend, "validate": cmd_validate}[a.cmd](a)
