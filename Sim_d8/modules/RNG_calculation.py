@@ -80,7 +80,7 @@ class SpecRng:
             blocks.append(pool["gen"].random((cls._BATCH_SPECS * draws_per_spec,)))
 
         seed_fallback = zlib.crc32(f"{run_seed}:{spec_type}:{spec_id}:{stream_tag}".encode("utf-8"))
-        return _VectorizedRngStream(blocks[block_idx][offset : offset + draws_per_spec], seed_fallback)
+        return VectorizedRngStream(blocks[block_idx][offset : offset + draws_per_spec], seed_fallback)
 
     def __init__(self, env, spec_type, spec_id):
         stream = self._get_stream(env.run_seed, spec_type, spec_id, "main", self._DRAWS_PER_SPEC)
