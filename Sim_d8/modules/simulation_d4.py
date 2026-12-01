@@ -41,17 +41,16 @@ from modules.state_monitor_process import state_monitor_process
 from modules.prepopulate_initialConds import load_initial_conditions_from_json
 from modules.param_overrides import scoped_overrides
 from modules.run_metrics import build_results_frame
+from modules.RNG_calculation import SpecRng
 
 # Project configuration
 from project_config import OUTPUT_PNG_DIR
 
-# specRNG function to improve sim speed
-from modules.specimen_process_d5 import _SpecRng
 
 
 def _initialize_environment(seed, sim_days):
     """Create the simulation environment and shared state objects used by all processing stages."""
-    _SpecRng.clear_pools()
+    SpecRng.clear_pools()
 
     random.seed(seed)
     np.random.seed(seed)
