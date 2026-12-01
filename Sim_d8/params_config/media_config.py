@@ -50,17 +50,6 @@ MEDIA_COST_MULTIPLIERS = {
     "MTM":            2.0,
 }
 
-mult = MEDIA_COST_MULTIPLIERS.get(media, details.get("cost", 1.0))
-cfg[media] = {
-    **details,
-    "cost": float(SBA_UNIT_COST * mult),
-    "order_qty": order_qty,
-    "reorder_point": details.get("reorder_point"),
-    "order_frequency": freq,
-    "standing_order_qty": order_qty if freq else None,
-    "standing_order_interval_days": freq,
-}
-
 
 real_world_media_orders = {
     "Blood_Agar":     {"minimum_order_qnty": 80, "plates_per_order": 67, "order_frequency": 7},
@@ -105,8 +94,10 @@ def _build_media_config() -> dict:
         plates_per_unit = info["plates_per_order"]
         order_qty = units * plates_per_unit if units is not None and plates_per_unit is not None else details["order_qty"]
         freq = info["order_frequency"]
+        mult = MEDIA_COST_MULTIPLIERS.get(media, details.get("cost", 1.0))
         cfg[media] = {
             **details,
+            "cost": float(SBA_UNIT_COST * mult),
             "order_qty": order_qty,
             # BOTH mechanisms stay active: the shortage trigger is no longer switched off by a standing order.
             "reorder_point": details.get("reorder_point"),
