@@ -45,4 +45,5 @@ Sim_d8/
 # allow ! to be pushed
 !Sim_d9/SpecimenCurveJsons/**
 !Sim_d9/params_config/*.json
+!Sim_d9/results_experiments/**/*.csv
 Sim_d9/params_config/*_OLD.json
