@@ -40,3 +40,8 @@ Sim_d8/
 *.parquet
 *.h5
 *.hdf5
+
+# allow ! to be pushed
+!Sim_d9/SpecimenCurveJsons/**
+!Sim_d9/params_config/*.json
+Sim_d9/params_config/*_OLD.json
