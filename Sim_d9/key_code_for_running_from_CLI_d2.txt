@@ -1,3 +1,7 @@
+# check number of cpus on current machien
+W=$(sysctl -n hw.ncpu)
+
+
 # ==============================================================================
 # 0. RETROSPECTIVE LIS DATA PREP & DIAGNOSTICS
 # ==============================================================================

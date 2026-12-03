@@ -25,9 +25,9 @@ Sim_d8/
 **/data/
 **/headless_outputs/
 # **/output_pngs/
-# **/results_experiments/
+**/results_experiments/
 # **/results_montecarlo_output/
-# **/sensitivity_out/
+**/sensitivity_out/
 # **/ml_out*/
 **/sim_output_logs/
 **/temp/
