@@ -1,0 +1,87 @@
+# ==============================================================================
+# 0. RETROSPECTIVE LIS DATA PREP & DIAGNOSTICS
+# ==============================================================================
+# Build 2024 & 2025 observed LIS benchmark CSVs (by specimen type & month)
+python make_observed_csv_d1.py --year 2025 --output-dir data
+python make_observed_csv_d1.py --year 2024 --output-dir data
+
+# Inspect steady-state initial conditions & verify accession/media parameters
+python inspect_initial_conditions.py --raw data\observed_2025_lis_clean.csv
+python accession_diagnostics.py review
+python accession_diagnostics.py media
+
+
+# ==============================================================================
+# 1. ONE-AT-A-TIME (OAT) SENSITIVITY ANALYSIS
+# ==============================================================================
+# Dry-run check of parameter overrides and runtime estimate
+python run_sensitivity.py --dry-run --iterations 10 --sim-days 60 --seed 42
+
+# Run OAT sensitivity sweeps (creates results_experiments/sens/<param>__lo|hi/)
+python run_sensitivity.py --tier 1 --iterations 10 --sim-days 60 --seed 42 --workers 8
+
+# Ensure baseline exists in results_experiments/sens/_baseline, then generate tornado & ranking CSV
+python run_montecarlo_and_plot.py --iterations 10 --sim-days 60 --seed 42 --out results_experiments\sens\_baseline
+python analyze_sensitivity_2.py --dir results_experiments\sens --obs data\observed_2025_lis_by_specimen_month.csv
+
+
+# ==============================================================================
+# 2. APPROXIMATE BAYESIAN COMPUTATION (ABC) CALIBRATION
+# ==============================================================================
+# Calibrate top influential parameters against 2025 LIS TAT50 & TAT95
+python run_abc_calibration.py --obs data\observed_2025_lis_by_specimen_month.csv --top-k 5 --n 256 --reps 2 --workers 8
+
+# Generate ABC posterior, joint-correlation, epsilon, and posterior-predictive plots
+python visualize_abc_calibration.py --dir results_experiments\abc
+
+
+# ==============================================================================
+# 3. BASELINE, SCENARIOS & STRESS TESTS (30 REPLICATIONS)
+# ==============================================================================
+# Apply ABC-calibrated parameters (or update params_config/params_d3.py directly)
+$ABC_OV = "--overrides-file results_experiments/abc/abc_calibrated_overrides.json"
+
+# 3a. Run Baseline (30 replications x 60 days)
+python run_scenarios.py --only baseline --iterations 30 --sim-days 60 --seed 42 --mc-args "$ABC_OV"
+
+# 3b. Run Baseline with stage-level TAT decomposition
+python run_montecarlo_and_plot.py --iterations 30 --sim-days 60 --seed 42 --out results_experiments\scn_baseline_stages --save-stages
+
+# 3c. Run Operational Ablation Scenarios (no float, +1 routine tech, 2x stool biochem, no biochem)
+python run_scenarios.py --only baseline,no_float,evening_routine_plus1,stool_biochem_x2,no_biochem --iterations 30 --sim-days 60 --seed 42 --mc-args "$ABC_OV"
+
+# 3d. Run Volume & Staffing Stress Tests
+python run_scenarios.py --only baseline,Volume_all_1pt5x,Volume_all_2pt0x,BCx_Vol_double,Urine_Vol_1pt5x,Stool_Vol_1pt5x,BCx_Bottle_Shortage,BloodAgar__Shortage,Accessioning_tech_day_0pt5,Routine_day_0pt5 --iterations 30 --sim-days 60 --seed 42 --mc-args "$ABC_OV"
+
+# 3e. Run Volume Headroom / Breaking-Point Sweeps
+python run_scenarios.py --only baseline,BCx_x1.25,BCx_x1.5,BCx_x2.0,all_x1.25,all_x1.5,all_x2.0 --iterations 30 --sim-days 60 --seed 42 --mc-args "$ABC_OV"
+
+
+# ==============================================================================
+# 4. GENERATE MANUSCRIPT FIGURES & TABLES
+# ==============================================================================
+python make_manuscript_figures_micro.py --mc-dir results_experiments\scn_baseline `
+  --obs-2025 data\observed_2025_lis_clean.csv `
+  --scenario baseline=results_experiments\scn_baseline `
+  --scenario no_float=results_experiments\scn_no_float `
+  --scenario evening_routine_plus1=results_experiments\scn_evening_routine_plus1 `
+  --scenario stool_biochem_x2=results_experiments\scn_stool_biochem_x2
+
+
+# ==============================================================================
+# 5. MACHINE LEARNING SURROGATE & SHORTAGE OPTIMIZATION PIPELINE
+# ==============================================================================
+# Step 1: Generate 256 Sobol training points x 2 CRN replications (use --mock to test plumbing)
+python run_ml_pipeline.py gen --n 256 --reps 2 --workers 8 --out-dir ml_out
+
+# Step 2: Train 400-tree Random Forest surrogate & run 5-fold cross-validation
+python run_ml_pipeline.py train --out-dir ml_out
+
+# Step 3: Validate surrogate on independent held-out Sobol test set (N=32)
+python run_ml_pipeline.py validate --n 32 --workers 8 --out-dir ml_out
+
+# Step 4: Forecast unmitigated supply disruption (e.g., 80% Blood Agar shortage for 10 days)
+python run_ml_pipeline.py forecast --out-dir ml_out --media Blood_Agar --start-day 20 --duration 10 --severity 0.8
+
+# Step 5: Screen 30,000 candidate policies & verify top 4 finalists in SimPy (5 reps each)
+python run_ml_pipeline.py recommend --out-dir ml_out --media Blood_Agar --start-day 20 --duration 10 --severity 0.8 --tol-pct 10 --abort-cap 5 --n-candidates 30000 --verify 4 --verify-reps 5 --workers 8

@@ -22,8 +22,17 @@ PARENT_DIR = os.path.dirname(PROJECT_ROOT)
 
 json_year = 2025
 
-json_dir = os.path.join(PARENT_DIR, "ARUP_data", f"json_clned_data_{json_year}")
-# print("json_dir = ", json_dir)
+# Option A: If SpecimenCurveJsons is at the root of your drive (/SpecimenCurveJsons/...)
+# Option B: If SpecimenCurveJsons is inside your project root (Sim_d8/SpecimenCurveJsons/...)
+_json_candidates = [
+    os.path.join("/SpecimenCurveJsons", f"json_clned_data_{json_year}"),
+    os.path.join(PROJECT_ROOT, "SpecimenCurveJsons", f"json_clned_data_{json_year}"),
+    os.path.join(PARENT_DIR, "ARUP_data", f"json_clned_data_{json_year}"),
+]
+
+json_dir = next((p for p in _json_candidates if os.path.isdir(p)), _json_candidates[1])
+
+
 
 # First define fallback time to positive params:
 DEFAULT_TTP_PARAMS = {"shape": 0.55, "loc": 2.0, "scale": 20.0}
@@ -370,17 +379,33 @@ final_read_delay_other_hours = (1.0, 2.0)    # positive with no AST and no per-t
 #   3) positive specimen -> polymicrobial -> not all organisms are worked up
 #   2) positive specimen -> monomicrobial -> additional workup still possible
 positive_specimen_rate = 0.12      # X: proportion of specimens that are culture-positive
-multiple_organism_rate = 0.20      # Y: proportion of positive specimens with >1 organism
+
+# ======================================================
+# ================ Multiple organism rates =============
+# NonBlood specimens -------------
+multiple_organism_rate = 0.40      # Y: proportion of positive specimens with >1 organism
+
+# Blood specimens -------------
+# References:
+# 6%; PMID: 2181231: Polymicrobial bacteremia in the late 1980s: predictors of outcome and review of the literature. Cooper GS 
+# Cite 5-20%; Orgs ranged from 2-5 DOI: 10.1097/INF.0b013e31816591be; Polymicrobial Bloodstream Infection in Pediatric Patients; Sutter 2008
+# 91 (poly) vs. 407(mono) polymicrobial Bcx --> 10.1016/0732-8893(86)90001-5; Clinical importance of polymicrobial bacteremia
+# 11.4%; Polymicrobial bloodstream infections: Epidemiology and impact on mortality; 10.1016/j.jgar.2013.06.005
+# 94 (poly) vs. 1715 (mono) == 5.4% polymicrobial Bcx --> doi: 10.1001/jama.1979.03300220023016; Polymicrobial Bacteremia
+polymicrobial_Bcx_rate_min = 0.06
+polymicrobial_Bcx_rate_max = 0.15
+# Rough average of 6 and 15...
+polymicrobial_Bcx_rate = 0.105
+
+# =================================================================================
 
 # workup_required_rate = 0.30        # Z: proportion of positive / multi-organism samples that need repeat workup
-
 monomicrobial_additional_workup_rate = 0.15  # positive monomicrobial specimens that still need a follow-up workup
 polymicrobial_workup_required_rate = 0.25    # positive polymicrobial specimens that require additional workup
 polymicrobial_all_organisms_worked_rate = 0.65  # fraction of polymicrobial workups that plate all organisms, not just a subset
 
-# Legacy distributional probabilities retained for compatibility with the existing
-# specimen workflow. They are interpreted as the underlying distribution driving the
-# above three-stage calibration layer.
+# Legacy distributional probabilities retained for compatibility with the existing specimen workflow. 
+# They are interpreted as the underlying distribution driving the above three-stage calibration layer.
 second_colony_blood_percent = 0.12
 third_colony_blood_percent = 0.05
 four_colony_blood_percent = 0.01
@@ -717,3 +742,5 @@ multi_isolate_ast_rate = None    # P(identified isolate gets AST | specimen has 
 export_isolate_ledger = False    # True: write results_experiments/isolate_ledger_proc_<pid>_seed<seed>.csv for every run
 
 # --- Gram stain time: always the Gerada 2024 Table 1 steps (modules/GramStain.py, params_config/accession_steps.py); there is no switch ---
+
+scenario_shortage_json = ""

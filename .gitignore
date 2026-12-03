@@ -16,6 +16,7 @@ Sim_d5b/
 Sim_d5/
 Sim_d6/
 Sim_d7/
+Sim_d8/
 
 # Ignore output & data directories inside Sim_d5 (or anywhere in project)
 **/__pycache__/
@@ -26,6 +27,8 @@ Sim_d7/
 **/output_pngs/
 **/results_experiments/
 **/results_montecarlo_output/
+**/sensitivity_out/
+**/ml_out*/
 **/sim_output_logs/
 **/temp/
 

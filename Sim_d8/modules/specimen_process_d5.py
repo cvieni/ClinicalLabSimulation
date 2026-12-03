@@ -183,8 +183,12 @@ def _sample_incubation_minutes(env, spec_cfg, rng, kind):
 def _sample_num_colonies(spec_cfg, rng, is_blood):
     """Organism count for a POSITIVE specimen. P(>=2) = multiple_organism_rate; the 2/3/4
     split is conditional on >=2 (weights are renormalised)."""
-    if rng.py.random() >= _rate(spec_cfg, "multiple_organism_rate"):
+    poly_key = "polymicrobial_Bcx_rate" if is_blood else "multiple_organism_rate"
+
+    if rng.py.random() >= _rate(spec_cfg, poly_key):
+    # if rng.py.random() >= _rate(spec_cfg, "multiple_organism_rate"):
         return 1
+    
     suffix = "_blood_percent" if is_blood else "_percent"
     w2 = _rate(spec_cfg, f"second_colony{suffix}")
     w3 = _rate(spec_cfg, f"third_colony{suffix}")

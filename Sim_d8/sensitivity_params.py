@@ -40,6 +40,8 @@ PARAMS = [
          why="Monomicrobial positives that still need a follow-up work-up."),
     dict(name="polymicrobial_workup_required_rate", group="Positivity & work-up", tier=2, rel=0.25, prob=True,
          why="Polymicrobial positives needing additional work-up."),
+    dict(name="polymicrobial_Bcx_rate", group="Positivity & work-up", tier=2, rel=0.10, prob=True,
+         why="BCx with polymicrobial positives"),
     dict(name="polymicrobial_all_organisms_worked_rate", group="Positivity & work-up", tier=2, rel=0.25, prob=True,
          why="Share of polymicrobial work-ups that plate every organism."),
     dict(name="max_isolates_identified", group="Positivity & work-up", tier=2, lo=2, hi=4,
