@@ -1,0 +1,13 @@
+{
+  "iterations": 30,
+  "sim_days": 60.0,
+  "seed": 42,
+  "overrides": {
+    "scenario_media_json": "{\"global\": 1.0, \"per_media\": {\"Blood_Agar\": 0.5}, \"lead_time_days\": 5.0}"
+  },
+  "initial_conditions": null,
+  "ttp_source": {},
+  "warmup_days": 7.0,
+  "cooldown_days": 20.0,
+  "scheduled_reads_enabled": true
+}

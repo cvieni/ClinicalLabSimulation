@@ -1,0 +1,14 @@
+{
+  "iterations": 30,
+  "sim_days": 60.0,
+  "seed": 42,
+  "overrides": {
+    "scenario_volume_json": "{\"global\": 2.5, \"multipliers\": {}, \"add_per_day\": {}}",
+    "scenario_media_json": "{\"global\": 2.5, \"per_media\": {}}"
+  },
+  "initial_conditions": null,
+  "ttp_source": {},
+  "warmup_days": 7.0,
+  "cooldown_days": 20.0,
+  "scheduled_reads_enabled": true
+}

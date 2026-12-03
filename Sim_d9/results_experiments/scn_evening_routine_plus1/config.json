@@ -1,0 +1,13 @@
+{
+  "iterations": 30,
+  "sim_days": 60.0,
+  "seed": 42,
+  "overrides": {
+    "scenario_staffing_json": "[{\"bench\": \"tech_routine\", \"add\": 1, \"shift_contains\": \"Day\"}]"
+  },
+  "initial_conditions": null,
+  "ttp_source": {},
+  "warmup_days": 7.0,
+  "cooldown_days": 20.0,
+  "scheduled_reads_enabled": true
+}
