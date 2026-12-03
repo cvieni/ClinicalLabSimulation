@@ -17,10 +17,32 @@ PROJECT_ROOT = os.path.dirname(file_dir)
 PARENT_DIR = os.path.dirname(PROJECT_ROOT)
 # print("PARENT_DIR = ", PARENT_DIR)
 
+# ---- Probability curves from LIS ----
 json_year = 2025
 
-json_dir = os.path.join(PARENT_DIR, "ARUP_data", f"json_clned_data_{json_year}")
-# print("json_dir = ", json_dir)
+# Option A: If SpecimenCurveJsons is at the root of your drive (/SpecimenCurveJsons/...)
+# Option B: If SpecimenCurveJsons is inside your project root (Sim_d8/SpecimenCurveJsons/...)
+_json_candidates = [
+    os.path.join("/SpecimenCurveJsons", f"json_clned_data_{json_year}"),
+    os.path.join(PROJECT_ROOT, "SpecimenCurveJsons", f"json_clned_data_{json_year}"),
+    os.path.join(PARENT_DIR, "ARUP_data", f"json_clned_data_{json_year}"),
+]
+
+json_path = os.path.join(PROJECT_ROOT, "SpecimenCurveJsons", f"json_clned_data_{json_year}")
+# print("json_path = ", json_path)
+
+
+json_dir = next((p for p in _json_candidates if os.path.isdir(p)), None)
+
+# if json_dir is not None:
+    # print("json_dir = ", json_path)
+    
+if json_dir is None:
+    raise FileNotFoundError(
+        "Could not find specimen JSON directory. Checked:\n"
+        + "\n".join(_json_candidates)
+    )
+# ---- Probability curves from LIS ----
 
 
 # ---------------------------------
