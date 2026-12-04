@@ -31,31 +31,40 @@ PARAMS = [
      dict(name="incubation_1_time_avg", group="Reads & incubation", tier=2, lo=dict(scheduled_reads_enabled=False, incubation_1_time_avg=14.0), hi=dict(scheduled_reads_enabled=False, incubation_1_time_avg=22.0),
           why="Mean random incubation time for BCx/body-fluid subcultures (Model B)."),
 
-    # ---------------- culture outcomes and work-up cascade ----------------
-    dict(name="positive_specimen_rate", group="Positivity & work-up", tier=1, rel=0.25, prob=True,
-         why="Default culture-positive share (per-type overrides exist for stool); LIS cannot separate positives from growth."),
-    dict(name="multiple_organism_rate", group="Positivity & work-up", tier=1, rel=0.25, prob=True,
+     # ---------------- culture positivity rates ----------------
+    dict(name="BCx_positivity", group="Culture positivity", tier=1, rel=0.50, prob=True,
+         why="Blood culture bottle positivity rate."),
+    dict(name="BdyFlid_positivity", group="Culture positivity", tier=1, rel=0.50, prob=True,
+         why="Body fluid bottle positivity rate."),
+    # Legacy fallback rate (superseded by per-specimen positivity_rate in SPECIMEN_TYPES):
+    # dict(name="positive_specimen_rate", group="Culture positivity", tier=1, rel=0.25, prob=True,
+    #      why="Default culture-positive share (per-type overrides exist in SPECIMEN_TYPES)."),
+
+
+    # ---------------- work-up cascade & polymicrobial rules ----------------
+    dict(name="multiple_organism_rate", group="Work-up cascade", tier=1, rel=0.25, prob=True,
          why="Share of positives with more than one organism."),
-    dict(name="monomicrobial_additional_workup_rate", group="Positivity & work-up", tier=2, rel=0.25, prob=True,
+    dict(name="polymicrobial_Bcx_rate", group="Work-up cascade", tier=2, rel=0.10, prob=True,
+         why="Share of positive blood cultures with multiple organisms."),
+    dict(name="monomicrobial_additional_workup_rate", group="Work-up cascade", tier=2, rel=0.25, prob=True,
          why="Monomicrobial positives that still need a follow-up work-up."),
-    dict(name="polymicrobial_workup_required_rate", group="Positivity & work-up", tier=2, rel=0.25, prob=True,
+    dict(name="polymicrobial_workup_required_rate", group="Work-up cascade", tier=2, rel=0.25, prob=True,
          why="Polymicrobial positives needing additional work-up."),
-    dict(name="polymicrobial_Bcx_rate", group="Positivity & work-up", tier=2, rel=0.10, prob=True,
-         why="BCx with polymicrobial positives"),
-    dict(name="polymicrobial_all_organisms_worked_rate", group="Positivity & work-up", tier=2, rel=0.25, prob=True,
+    dict(name="polymicrobial_all_organisms_worked_rate", group="Work-up cascade", tier=2, rel=0.25, prob=True,
          why="Share of polymicrobial work-ups that plate every organism."),
-    dict(name="max_isolates_identified", group="Positivity & work-up", tier=2, lo=2, hi=4,
+    dict(name="max_isolates_identified", group="Work-up cascade", tier=2, lo=2, hi=4,
          why="Isolates identified per specimen before it is called mixed flora."),
-    dict(name="second_workup_percent", group="Positivity & work-up", tier=1, rel=0.25, prob=True,
+    dict(name="second_workup_percent", group="Work-up cascade", tier=1, rel=0.25, prob=True,
          why="Day-2 repeat work-up probability (tuned, not measured)."),
-    dict(name="third_workup_percent", group="Positivity & work-up", tier=2, rel=0.25, prob=True,
+    dict(name="third_workup_percent", group="Work-up cascade", tier=2, rel=0.25, prob=True,
          why="Day-3 repeat work-up probability."),
-    dict(name="additional_workup_percent", group="Positivity & work-up", tier=2, rel=0.25, prob=True,
+    dict(name="additional_workup_percent", group="Work-up cascade", tier=2, rel=0.25, prob=True,
          why="Additional repeat work-ups with multiple isolates."),
-    dict(name="reincubation_percent", group="Positivity & work-up", tier=1, rel=0.25, prob=True,
+    dict(name="reincubation_percent", group="Work-up cascade", tier=1, rel=0.25, prob=True,
          why="Share of plates sent back for re-incubation."),
-    dict(name="colony_workup_time_factor", group="Positivity & work-up", tier=2, rel=0.25,
+    dict(name="colony_workup_time_factor", group="Work-up cascade", tier=2, rel=0.25,
          why="Extra tech time per additional colony in a batch (literature gives no value)."),
+
 
     # ---------------- instruments ----------------
     dict(name="maldi_testing_percent", group="MALDI / Phoenix", tier=1, rel=0.25, prob=True,

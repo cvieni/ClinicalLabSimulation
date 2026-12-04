@@ -249,8 +249,8 @@ Order_rejection_percent = 0.02      # 2% of samples are rejected before processi
 inventory_stockout_recheck = 480 # recheck delivery
 
 # 3. Blood Culture / body fluid positivity Rates
-BCx_positivity = 0.10
-BdyFlid_positivity = 0.10
+# BCx_positivity = 0.10
+# BdyFlid_positivity = 0.10
 # avg_time2posBcx = 18.0
 # std_time2posBcx = 6.0
 

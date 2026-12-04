@@ -22,6 +22,15 @@ def _normalise(name: str) -> str:
 def validate_overrides(overrides) -> None:
     """Cheap fail-fast check (used by the parent process before spawning workers)."""
     for raw_name, value in (overrides or {}).items():
+        if raw_name.startswith("SPECIMEN_TYPES."):
+            parts = raw_name.split(".")
+            if len(parts) != 3 or parts[1] not in spec_cfg_module.SPECIMEN_TYPES:
+                raise ValueError(
+                    f"Unknown specimen override '{raw_name}': expected 'SPECIMEN_TYPES.<specimen_type>.<key>' "
+                    f"with a valid specimen_type in SPECIMEN_TYPES"
+                )
+            continue
+
         name = _normalise(raw_name)
         if name.startswith("specimen_override_"):
             if not isinstance(value, dict) or not (value.get("specimen_type") and value.get("config_key")):
@@ -31,7 +40,6 @@ def validate_overrides(overrides) -> None:
                 )
         elif not hasattr(p, name):
             raise ValueError(f"Unknown tuning override '{raw_name}': no such attribute in params_d3")
-
 
 def _snapshot_spec_config():
     return {
@@ -61,6 +69,11 @@ def scoped_overrides(overrides=None):
     saved_cfg = _snapshot_spec_config()
     try:
         for raw_name, value in overrides.items():
+            if raw_name.startswith("SPECIMEN_TYPES."):
+                _, spec_type, key = raw_name.split(".")
+                spec_cfg_module.SPECIMEN_TYPES[spec_type][key] = value
+                continue
+
             name = _normalise(raw_name)
             if name.startswith("specimen_override_"):
                 apply_specimen_shift_tuning(

@@ -491,7 +491,8 @@ def _specimen_workflow(env, spec_id, spec_type, resources, inventory, tracker,
     if is_blood_culture or is_body_fluid:
         positive_specimen = True
     else:
-        positive_specimen = rng.py.random() < _rate(spec_cfg, "positive_specimen_rate")
+        pos_rate = spec_cfg.get("positivity_rate")
+        positive_specimen = rng.py.random() < pos_rate
 
     if not positive_specimen:
         tracker.log_event(spec_id, spec_type, EV.NO_SIGNIFICANT_GROWTH, env.now)

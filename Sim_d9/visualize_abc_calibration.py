@@ -11,10 +11,11 @@ Produces:
   6. abc_shrinkage_summary              - Normalized Prior-to-Posterior Uncertainty Shrinkage Forest Plot
 
 Usage:
-  python visualize_abc_calibration.py --dir results_experiments/abc
+  python visualize_abc_calibration_4.py --dir results_experiments/abc
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -30,21 +31,59 @@ sys.path.insert(0, str(ROOT))
 
 DPI = 300
 
-SPECIMEN_ALIASES = {
-    "Blood culture": ["BCx"],
-    "Body fluid": ["BodyFluid"],
-    "Bone": ["Bone_Cx"],
-    "Tissue": ["Tissue"],
-    "Tissue (FNA)": ["Tissue_FNA"],
-    "Tissue (genital)": ["Tissue_genital"],
-    "Wound": ["Wound"],
-    "Wound (genital)": ["Wound_Genital"],
-    "Stool": ["Stool", "Stool_Ecoli", "Stool_EcoliRoutine", "Stool_Campy", "Stool_Vibrio", "Stool_Yersinia"],
-    "Respiratory (non-CF)": ["Respiratory", "Resp_NonCF"],
-    "Respiratory (CF)": ["Resp_CystFibrosis", "Resp_CF"],
-    "Urine_nonInv": ["Urine_NonInvasive"],
-    "Urine_Inv": ["Urine_Invasive"],
+
+def _norm_key(s: str) -> str:
+    """Normalize specimen names so spacing, casing, and parentheses match reliably."""
+    return re.sub(r"[^a-z0-9]+", "_", str(s).strip().lower()).strip("_")
+
+
+# Map normalized LIS CSV names -> (Display Label, list of simulation keys in abc_runs.jsonl)
+OBS_TO_DISPLAY_AND_SIM = {
+    "blood_culture":        ("Blood Culture", ["BCx"]),
+    "bcx":                  ("Blood Culture", ["BCx"]),
+    "body_fluid":           ("Body Fluid", ["BodyFluid"]),
+    "bodyfluid":            ("Body Fluid", ["BodyFluid"]),
+    "bone":                 ("Bone", ["Bone_Cx"]),
+    "bone_cx":              ("Bone", ["Bone_Cx"]),
+    "fna_tissue":           ("FNA Tissue", ["Tissue_FNA"]),
+    "tissue_fna":           ("FNA Tissue", ["Tissue_FNA"]),
+    "genital_tissue":       ("Genital Tissue", ["Tissue_genital"]),
+    "tissue_genital":       ("Genital Tissue", ["Tissue_genital"]),
+    "genital_wound":        ("Genital Wound", ["Wound_Genital"]),
+    "wound_genital":        ("Genital Wound", ["Wound_Genital"]),
+    "invasive_urine":       ("Invasive Urine", ["Urine_Invasive"]),
+    "urine_inv":            ("Invasive Urine", ["Urine_Invasive"]),
+    "urine_invasive":       ("Invasive Urine", ["Urine_Invasive"]),
+    "non_invasive_urine":   ("Non-Invasive Urine", ["Urine_NonInvasive"]),
+    "urine_noninv":         ("Non-Invasive Urine", ["Urine_NonInvasive"]),
+    "urine_non_inv":        ("Non-Invasive Urine", ["Urine_NonInvasive"]),
+    "urine_noninvasive":    ("Non-Invasive Urine", ["Urine_NonInvasive"]),
+    "respiratory_cf":       ("Respiratory (CF)", ["Resp_CystFibrosis", "Resp_CF"]),
+    "resp_cf":              ("Respiratory (CF)", ["Resp_CystFibrosis", "Resp_CF"]),
+    "resp_cystfibrosis":    ("Respiratory (CF)", ["Resp_CystFibrosis", "Resp_CF"]),
+    "respiratory_non_cf":   ("Respiratory (Non-CF)", ["Respiratory", "Resp_NonCF"]),
+    "respiratory":          ("Respiratory (Non-CF)", ["Respiratory", "Resp_NonCF"]),
+    "resp_noncf":           ("Respiratory (Non-CF)", ["Respiratory", "Resp_NonCF"]),
+    "stool":                ("Stool", ["Stool", "Stool_Ecoli", "Stool_EcoliRoutine", "Stool_Campy", "Stool_Vibrio", "Stool_Yersinia"]),
+    "tissue":               ("Tissue", ["Tissue"]),
+    "wound":                ("Wound", ["Wound"]),
 }
+
+DISPLAY_ORDER = [
+    "Blood Culture",
+    "Body Fluid",
+    "Bone",
+    "Tissue",
+    "FNA Tissue",
+    "Genital Tissue",
+    "Wound",
+    "Genital Wound",
+    "Stool",
+    "Respiratory (Non-CF)",
+    "Respiratory (CF)",
+    "Non-Invasive Urine",
+    "Invasive Urine",
+]
 
 
 def save_both(fig, stem: str, out_dir: Path, dpi: int = DPI):
@@ -120,8 +159,9 @@ def save_both(fig, stem: str, out_dir: Path, dpi: int = DPI):
     print(f"--> Saved: {stem}_labelled.png & {stem}_unlabelled.png")
 
 
-def _load_observed_map(obs_csv: Path, best_fit_json: Path) -> dict[str, tuple[float, float]]:
-    """Load observed (P50, P95) map by specimen group label."""
+def _load_observed_map(obs_csv: Path, best_fit_json: Path) -> dict[str, tuple[float, float, list[str]]]:
+    """Return {display_label: (obs_p50, obs_p95, sim_keys)} for all specimen types present in observed LIS."""
+    raw_rows = []
     if obs_csv.exists():
         odf = pd.read_csv(obs_csv)
         cols = {c.lower(): c for c in odf.columns}
@@ -131,14 +171,26 @@ def _load_observed_map(obs_csv: Path, best_fit_json: Path) -> dict[str, tuple[fl
         odf[p50_col] = pd.to_numeric(odf[p50_col], errors="coerce")
         odf[p95_col] = pd.to_numeric(odf[p95_col], errors="coerce")
         odf = odf.dropna(subset=[t_col, p50_col, p95_col]).groupby(t_col, as_index=False)[[p50_col, p95_col]].mean()
-        return {
-            str(r[t_col]).strip(): (float(r[p50_col]), float(r[p95_col]))
-            for _, r in odf.iterrows()
-        }
-    if best_fit_json.exists():
+        raw_rows = [(str(r[t_col]).strip(), float(r[p50_col]), float(r[p95_col])) for _, r in odf.iterrows()]
+    elif best_fit_json.exists():
         by_type = json.loads(best_fit_json.read_text(encoding="utf-8")).get("by_type", {})
-        return {t: (v["obs_p50"], v["obs_p95"]) for t, v in by_type.items()}
-    return {}
+        raw_rows = [(t, float(v["obs_p50"]), float(v["obs_p95"])) for t, v in by_type.items()]
+
+    mapped: dict[str, tuple[float, float, list[str]]] = {}
+    for raw_name, p50, p95 in raw_rows:
+        nk = _norm_key(raw_name)
+        if nk in OBS_TO_DISPLAY_AND_SIM:
+            disp, sim_keys = OBS_TO_DISPLAY_AND_SIM[nk]
+            mapped[disp] = (p50, p95, sim_keys)
+        else:
+            print(f"  [NOTE] Unmapped specimen in {obs_csv.name}: '{raw_name}' (norm='{nk}')")
+            mapped[raw_name] = (p50, p95, [raw_name.replace(" ", "_")])
+
+    ordered = {k: mapped[k] for k in DISPLAY_ORDER if k in mapped}
+    for k, v in mapped.items():
+        if k not in ordered:
+            ordered[k] = v
+    return ordered
 
 
 def _pool_rep_summary(r: dict, sim_keys: list[str]) -> tuple[float, float] | None:
@@ -300,17 +352,15 @@ def plot_posterior_predictive_fit(
         return
 
     types, obs_50, sim_50, obs_95, sim_95 = [], [], [], [], []
-    for label, sim_keys in SPECIMEN_ALIASES.items():
-        if label not in obs_map:
-            continue
+    for label, (obs_p50_val, obs_p95_val, sim_keys) in obs_map.items():
         rep_vals = [v for r in best_reps if (v := _pool_rep_summary(r, sim_keys)) is not None]
         if not rep_vals:
             continue
         types.append(label)
         sim_50.append(float(np.mean([v[0] for v in rep_vals])))
         sim_95.append(float(np.mean([v[1] for v in rep_vals])))
-        obs_50.append(obs_map[label][0])
-        obs_95.append(obs_map[label][1])
+        obs_50.append(obs_p50_val)
+        obs_95.append(obs_p95_val)
 
     if not types:
         return
@@ -371,9 +421,7 @@ def plot_posterior_predictive_intervals(
     types, p50_med, p50_lo, p50_hi, obs_50 = [], [], [], [], []
     p95_med, p95_lo, p95_hi, obs_95 = [], [], [], []
 
-    for label, sim_keys in SPECIMEN_ALIASES.items():
-        if label not in obs_map:
-            continue
+    for label, (obs_p50_val, obs_p95_val, sim_keys) in obs_map.items():
         s50, s95 = [], []
         for reps in by_sample.values():
             rep_vals = [v for r in reps if (v := _pool_rep_summary(r, sim_keys)) is not None]
@@ -387,12 +435,12 @@ def plot_posterior_predictive_intervals(
         p50_med.append(np.median(s50))
         p50_lo.append(np.percentile(s50, 2.5))
         p50_hi.append(np.percentile(s50, 97.5))
-        obs_50.append(obs_map[label][0])
+        obs_50.append(obs_p50_val)
 
         p95_med.append(np.median(s95))
         p95_lo.append(np.percentile(s95, 2.5))
         p95_hi.append(np.percentile(s95, 97.5))
-        obs_95.append(obs_map[label][1])
+        obs_95.append(obs_p95_val)
 
     if not types:
         return

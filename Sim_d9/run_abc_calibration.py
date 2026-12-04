@@ -36,6 +36,7 @@ sys.path.insert(0, str(ROOT))
 
 import params_config.params_d3 as p
 from sensitivity_params import PARAMS
+from params_config.specimen_config_d2 import SPECIMEN_TYPES
 
 EXCLUDE_DEFAULT = {"Wound_Genital", "Tissue_FNA", "Tissue_genital"}
 # Structural / Model-B-only toggles excluded from continuous Model-A calibration unless explicitly passed via --only
@@ -72,18 +73,18 @@ def load_observed_lis(obs_path: Path) -> pd.DataFrame:
     return out
 
 
-def build_prior_specs(ranking_csv: Path, sens_dir: Path, only: set[str] | None, top_k: int):
-    """Build uniform prior definitions from sensitivity_params."""
+def build_prior_specs(ranking_csv: Path, sens_dir: Path, only: set[str] | None, top_k: int, exclude: set[str] | None = None):
+    """Build uniform prior definitions from sensitivity_params and SPECIMEN_TYPES."""
     meta = {e["name"]: e for e in PARAMS}
+    exclude = exclude or set()
 
     if only:
-        candidates = [n for n in only if n in meta]
+        candidates = list(only)
     elif ranking_csv.exists():
         rk = pd.read_csv(ranking_csv)
         rk = rk[(~rk["no_effect"]) & (~rk["param"].isin(MODEL_B_ONLY))]
         candidates = rk["param"].tolist()
     elif sens_dir.exists():
-        # Discover parameters already tested in results_experiments/sens/<param>__lo|hi
         tested = sorted({f.name.rsplit("__", 1)[0] for f in sens_dir.glob("*__*") if f.is_dir()})
         tier_order = {e["name"]: e.get("tier", 2) for e in PARAMS}
         candidates = sorted(
@@ -93,10 +94,39 @@ def build_prior_specs(ranking_csv: Path, sens_dir: Path, only: set[str] | None, 
     else:
         candidates = [e["name"] for e in PARAMS if e.get("tier", 2) == 1 and e["name"] not in MODEL_B_ONLY]
 
-    priors = []
+    # Expand shorthand "positivity_rate_all" into individual specimen positivity parameters
+    expanded_candidates = []
     for name in candidates:
+        if name == "positivity_rate_all":
+            for spec_type, cfg in SPECIMEN_TYPES.items():
+                if spec_type not in exclude and "positivity_rate" in cfg:
+                    expanded_candidates.append(f"positivity_rate.{spec_type}")
+        else:
+            expanded_candidates.append(name)
+
+    priors = []
+    for name in expanded_candidates:
         if len(priors) >= top_k and not only:
             break
+
+        # Case 0: Per-specimen positivity rate (e.g., "positivity_rate.Bone_Cx")
+        if name.startswith("positivity_rate."):
+            spec_type = name.split(".", 1)[1]
+            if spec_type in SPECIMEN_TYPES and "positivity_rate" in SPECIMEN_TYPES[spec_type]:
+                base = float(SPECIMEN_TYPES[spec_type]["positivity_rate"])
+                lo = max(0.001, round(base * 0.5, 4))
+                hi = min(0.999, round(base * 1.5, 4))
+                if hi > lo:
+                    priors.append({
+                        "name": name,
+                        "spec_type": spec_type,
+                        "lo": lo,
+                        "hi": hi,
+                        "is_int": False,
+                        "kind": "specimen_positivity",
+                    })
+            continue
+
         if name not in meta or not hasattr(p, name):
             continue
         entry = meta[name]
@@ -152,6 +182,8 @@ def sample_sobol_priors(priors, n_samples: int, seed: int):
                 overrides[pr["name"]] = val
             elif pr["kind"] == "tuple_shift":
                 overrides[pr["name"]] = [round(b + val, 3) for b in pr["base"]]
+            elif pr["kind"] == "specimen_positivity":
+                overrides[f"SPECIMEN_TYPES.{pr['spec_type']}.positivity_rate"] = val
         samples.append({"sample_id": idx, "theta": raw_theta, "overrides": overrides})
     return samples
 
@@ -268,7 +300,7 @@ def main():
     print(f"Loaded {len(obs_df)} specimen types from {obs_path}")
 
     only = {x.strip() for x in a.only.split(",")} if a.only else None
-    priors = build_prior_specs(Path(a.ranking), Path(a.sens_dir), only, a.top_k)
+    priors = build_prior_specs(Path(a.ranking), Path(a.sens_dir), only, a.top_k, set(a.exclude))
     if not priors:
         sys.exit("No valid prior parameters resolved. Check --ranking, --sens-dir, or --only.")
 
@@ -387,6 +419,8 @@ def main():
             calibrated_overrides[nm] = med_out
         elif pr["kind"] == "tuple_shift":
             calibrated_overrides[nm] = [round(b + med_out, 3) for b in pr["base"]]
+        elif pr["kind"] == "specimen_positivity":
+            calibrated_overrides[f"SPECIMEN_TYPES.{pr['spec_type']}.positivity_rate"] = med_out
 
     df_summary = pd.DataFrame(summary_rows)
     df_summary.to_csv(out_dir / "abc_posterior_summary.csv", index=False)

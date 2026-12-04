@@ -22,9 +22,9 @@ def process_automated_bactec(env, spec_id, spec_type, spec_cfg, resources, track
     """Pathway A1: BCx / BodyFluid Bactec Instrument processing."""
     # Define Positivity probability (~10-15% of blood cultures are positive)
     if is_blood_culture is True:
-        pos_rate = spec_cfg.get("positivity_rate", p.BCx_positivity)
+        pos_rate = spec_cfg.get("positivity_rate")
     elif is_body_fluid is True:
-        pos_rate = spec_cfg.get("positivity_rate", p.BdyFlid_positivity)
+        pos_rate = spec_cfg.get("positivity_rate")
     else:
         raise ValueError(f"process_automated_bactec called for non-bottle specimen {spec_id} ({spec_type})")
         
