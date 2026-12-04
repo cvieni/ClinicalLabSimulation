@@ -32,10 +32,10 @@ PARAMS = [
           why="Mean random incubation time for BCx/body-fluid subcultures (Model B)."),
 
      # ---------------- culture positivity rates ----------------
-    dict(name="BCx_positivity", group="Culture positivity", tier=1, rel=0.50, prob=True,
-         why="Blood culture bottle positivity rate."),
-    dict(name="BdyFlid_positivity", group="Culture positivity", tier=1, rel=0.50, prob=True,
-         why="Body fluid bottle positivity rate."),
+#     dict(name="BCx_positivity", group="Culture positivity", tier=1, rel=0.50, prob=True,
+#          why="Blood culture bottle positivity rate."),
+#     dict(name="BdyFlid_positivity", group="Culture positivity", tier=1, rel=0.50, prob=True,
+#          why="Body fluid bottle positivity rate."),
     # Legacy fallback rate (superseded by per-specimen positivity_rate in SPECIMEN_TYPES):
     # dict(name="positive_specimen_rate", group="Culture positivity", tier=1, rel=0.25, prob=True,
     #      why="Default culture-positive share (per-type overrides exist in SPECIMEN_TYPES)."),
