@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Generate publication-ready figures for Approximate Bayesian Computation (ABC) calibration.
+Saves both <stem>_labelled.png and <stem>_unlabelled.png for every figure.
 
 Produces:
-  1. abc_prior_vs_posterior.png      - Prior vs. accepted posterior marginal distributions + 95% CrI
-  2. abc_joint_posterior_pairs.png   - Pairwise joint posterior corner plot colored by ABC distance
-  3. abc_epsilon_convergence.png     - Distance (epsilon) vs. acceptance quantile diagnostic
-  4. abc_posterior_predictive_fit.png - Observed LIS vs. Calibrated Simulated TAT50 & TAT95 by specimen type
+  1. abc_prior_vs_posterior             - Prior vs. accepted posterior marginal distributions + 95% CrI
+  2. abc_joint_posterior_pairs          - Pairwise joint posterior corner plot colored by ABC distance
+  3. abc_epsilon_convergence            - Distance (epsilon) vs. acceptance quantile diagnostic
+  4. abc_posterior_predictive_fit       - Observed LIS vs. Best-Fit Simulated TAT50 & TAT95 by specimen group
+  5. abc_posterior_predictive_intervals - Observed LIS vs. Full Accepted Posterior Predictive 95% CrI
+  6. abc_shrinkage_summary              - Normalized Prior-to-Posterior Uncertainty Shrinkage Forest Plot
 
 Usage:
-  python visualize_abc_calibration.py --dir results_experiments/abc --obs observed_lis_month.csv
+  python visualize_abc_calibration.py --dir results_experiments/abc
 """
 import argparse
 import json
@@ -22,13 +25,142 @@ import numpy as np
 import pandas as pd
 from scipy.stats import gaussian_kde
 
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+
+DPI = 300
+
+SPECIMEN_ALIASES = {
+    "Blood culture": ["BCx"],
+    "Body fluid": ["BodyFluid"],
+    "Bone": ["Bone_Cx"],
+    "Tissue": ["Tissue"],
+    "Tissue (FNA)": ["Tissue_FNA"],
+    "Tissue (genital)": ["Tissue_genital"],
+    "Wound": ["Wound"],
+    "Wound (genital)": ["Wound_Genital"],
+    "Stool": ["Stool", "Stool_Ecoli", "Stool_EcoliRoutine", "Stool_Campy", "Stool_Vibrio", "Stool_Yersinia"],
+    "Respiratory (non-CF)": ["Respiratory", "Resp_NonCF"],
+    "Respiratory (CF)": ["Resp_CystFibrosis", "Resp_CF"],
+    "Urine_nonInv": ["Urine_NonInvasive"],
+    "Urine_Inv": ["Urine_Invasive"],
+}
+
+
+def save_both(fig, stem: str, out_dir: Path, dpi: int = DPI):
+    """Save <stem>_labelled.png (white bg, visible axes & labels) and <stem>_unlabelled.png (transparent bg, tight crop around axes & ticks)."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. Labelled version: solid white background, visible axes, tick labels, titles, and legends
+    fig.patch.set_facecolor("white")
+    fig.patch.set_alpha(1.0)
+    for ax in fig.axes:
+        if not ax.get_visible():
+            continue
+        ax.set_facecolor("white")
+        ax.patch.set_alpha(1.0)
+        if ax.axison:
+            ax.spines["top"].set_visible(False)
+            ax.spines["right"].set_visible(False)
+            ax.spines["bottom"].set_visible(True)
+            ax.spines["left"].set_visible(True)
+            ax.tick_params(which="both", bottom=True, left=True)
+
+    fig.savefig(
+        out_dir / f"{stem}_labelled.png",
+        dpi=dpi,
+        transparent=False,
+        facecolor="white",
+        edgecolor="none",
+        bbox_inches="tight",
+        pad_inches=0.04,
+    )
+
+    # 2. Strip all titles, axis labels, tick values, legends, and text annotations (keep tick marks & axis lines)
+    for ax in fig.axes:
+        if not ax.get_visible():
+            continue
+        ax.set_title("")
+        ax.set_xlabel("")
+        ax.set_ylabel("")
+        ax.tick_params(
+            which="both",
+            bottom=True, left=True,
+            labelbottom=False, labelleft=False, labelright=False, labeltop=False,
+        )
+        if ax.get_legend():
+            ax.get_legend().remove()
+        for t in ax.texts:
+            t.set_visible(False)
+
+    for lg in list(fig.legends):
+        lg.remove()
+    if fig._suptitle is not None:
+        fig._suptitle.set_visible(False)
+
+    # 3. Unlabelled version: transparent background, tight crop around axes & tick marks
+    fig.patch.set_facecolor("none")
+    fig.patch.set_alpha(0.0)
+    for ax in fig.axes:
+        if not ax.get_visible():
+            continue
+        ax.set_facecolor("none")
+        ax.patch.set_alpha(0.0)
+
+    fig.savefig(
+        out_dir / f"{stem}_unlabelled.png",
+        dpi=dpi,
+        transparent=True,
+        facecolor="none",
+        edgecolor="none",
+        bbox_inches="tight",
+        pad_inches=0.02,
+    )
+    plt.close(fig)
+    print(f"--> Saved: {stem}_labelled.png & {stem}_unlabelled.png")
+
+
+def _load_observed_map(obs_csv: Path, best_fit_json: Path) -> dict[str, tuple[float, float]]:
+    """Load observed (P50, P95) map by specimen group label."""
+    if obs_csv.exists():
+        odf = pd.read_csv(obs_csv)
+        cols = {c.lower(): c for c in odf.columns}
+        t_col = next(cols[k] for k in ("type", "specimen_type", "specimen") if k in cols)
+        p50_col = next(cols[k] for k in ("p50", "obs_p50", "tat50", "tat_p50", "median") if k in cols)
+        p95_col = next(cols[k] for k in ("p95", "obs_p95", "tat95", "tat_p95") if k in cols)
+        odf[p50_col] = pd.to_numeric(odf[p50_col], errors="coerce")
+        odf[p95_col] = pd.to_numeric(odf[p95_col], errors="coerce")
+        odf = odf.dropna(subset=[t_col, p50_col, p95_col]).groupby(t_col, as_index=False)[[p50_col, p95_col]].mean()
+        return {
+            str(r[t_col]).strip(): (float(r[p50_col]), float(r[p95_col]))
+            for _, r in odf.iterrows()
+        }
+    if best_fit_json.exists():
+        by_type = json.loads(best_fit_json.read_text(encoding="utf-8")).get("by_type", {})
+        return {t: (v["obs_p50"], v["obs_p95"]) for t, v in by_type.items()}
+    return {}
+
+
+def _pool_rep_summary(r: dict, sim_keys: list[str]) -> tuple[float, float] | None:
+    """Compute volume-weighted (P50, P95) across pooled simulation keys for one replication."""
+    w_tot, sum_50, sum_95 = 0.0, 0.0, 0.0
+    for sk in sim_keys:
+        if f"tat_p50_{sk}" in r and f"tat_p95_{sk}" in r:
+            n_k = max(float(r.get(f"n_tat_{sk}", 1.0)), 1.0)
+            sum_50 += r[f"tat_p50_{sk}"] * n_k
+            sum_95 += r[f"tat_p95_{sk}"] * n_k
+            w_tot += n_k
+    if w_tot <= 0:
+        return None
+    return (sum_50 / w_tot, sum_95 / w_tot)
+
 
 def plot_prior_vs_posterior(df_all: pd.DataFrame, df_post: pd.DataFrame, priors: list[dict], out_dir: Path):
     """Panel of marginal prior vs. accepted posterior distributions with 95% credible intervals."""
     k = len(priors)
     ncols = min(3, k)
     nrows = int(np.ceil(k / ncols))
-    fig, axes = plt.subplots(nrows, ncols, figsize=(4.6 * ncols, 3.6 * nrows), dpi=300)
+    fig, axes = plt.subplots(nrows, ncols, figsize=(4.6 * ncols, 3.6 * nrows), dpi=DPI)
     axes = np.atleast_1d(axes).ravel()
 
     for idx, pr in enumerate(priors):
@@ -59,8 +191,6 @@ def plot_prior_vs_posterior(df_all: pd.DataFrame, df_post: pd.DataFrame, priors:
         ax.set_ylabel("Density", fontsize=8.5)
         ax.legend(loc="upper right", fontsize=7.2, frameon=True, framealpha=0.85)
         ax.grid(True, ls=":", alpha=0.4)
-        for sp in ("top", "right"):
-            ax.spines[sp].set_visible(False)
 
     for j in range(k, len(axes)):
         axes[j].set_visible(False)
@@ -68,10 +198,7 @@ def plot_prior_vs_posterior(df_all: pd.DataFrame, df_post: pd.DataFrame, priors:
     fig.suptitle("Approximate Bayesian Computation: Prior vs. Posterior Parameter Distributions",
                  fontsize=12, fontweight="bold", y=1.01)
     fig.tight_layout()
-    out_path = out_dir / "abc_prior_vs_posterior.png"
-    fig.savefig(out_path, bbox_inches="tight")
-    plt.close(fig)
-    print(f"--> Saved: {out_path}")
+    save_both(fig, "abc_prior_vs_posterior", out_dir, DPI)
 
 
 def plot_joint_pairs(df_all: pd.DataFrame, df_post: pd.DataFrame, priors: list[dict], out_dir: Path):
@@ -81,7 +208,7 @@ def plot_joint_pairs(df_all: pd.DataFrame, df_post: pd.DataFrame, priors: list[d
     if k < 2:
         return
 
-    fig, axes = plt.subplots(k, k, figsize=(2.8 * k + 1.2, 2.8 * k + 0.8), dpi=300)
+    fig, axes = plt.subplots(k, k, figsize=(2.8 * k + 1.2, 2.8 * k + 0.8), dpi=DPI)
     vmin, vmax = df_post["distance"].min(), df_post["distance"].max()
     sc_handle = None
 
@@ -111,19 +238,14 @@ def plot_joint_pairs(df_all: pd.DataFrame, df_post: pd.DataFrame, priors: list[d
             elif i != j:
                 ax.set_yticklabels([])
             ax.tick_params(labelsize=7)
-            for sp in ("top", "right"):
-                ax.spines[sp].set_visible(False)
 
     if sc_handle is not None:
         cbar_ax = fig.add_axes([0.92, 0.25, 0.02, 0.5])
         fig.colorbar(sc_handle, cax=cbar_ax, label="ABC Distance (% MAE)")
 
     fig.suptitle("Joint Posterior Correlations Among Calibrated Parameters", fontsize=12, fontweight="bold", y=1.01)
-    fig.tight_layout(rect=[0, 0, 0.90, 1.0])
-    out_path = out_dir / "abc_joint_posterior_pairs.png"
-    fig.savefig(out_path, bbox_inches="tight")
-    plt.close(fig)
-    print(f"--> Saved: {out_path}")
+    fig.subplots_adjust(right=0.89, wspace=0.14, hspace=0.14)
+    save_both(fig, "abc_joint_posterior_pairs", out_dir, DPI)
 
 
 def plot_epsilon_convergence(df_all: pd.DataFrame, df_post: pd.DataFrame, out_dir: Path):
@@ -133,7 +255,7 @@ def plot_epsilon_convergence(df_all: pd.DataFrame, df_post: pd.DataFrame, out_di
     eps = float(df_post["distance"].max())
     acc_pct = 100.0 * len(df_post) / len(df_all)
 
-    fig, ax = plt.subplots(figsize=(7.5, 4.2), dpi=300)
+    fig, ax = plt.subplots(figsize=(7.5, 4.2), dpi=DPI)
     ax.plot(quantiles, d_sorted, color="#1f77b4", lw=2.2, label="Sorted Sobol Prior Draws")
     ax.axhline(eps, color="#d62728", ls="--", lw=1.6, label=f"Acceptance Threshold ε = {eps:.2f}%")
     ax.axvline(acc_pct, color="#2ca02c", ls=":", lw=1.6, label=f"Accepted Top {acc_pct:.1f}% (n={len(df_post)})")
@@ -147,74 +269,230 @@ def plot_epsilon_convergence(df_all: pd.DataFrame, df_post: pd.DataFrame, out_di
     ax.set_ylim(0, max(d_sorted) * 1.05)
     ax.legend(loc="upper left", frameon=True, fontsize=8.5)
     ax.grid(True, ls=":", alpha=0.5)
-    for sp in ("top", "right"):
-        ax.spines[sp].set_visible(False)
 
     fig.tight_layout()
-    out_path = out_dir / "abc_epsilon_convergence.png"
-    fig.savefig(out_path)
-    plt.close(fig)
-    print(f"--> Saved: {out_path}")
+    save_both(fig, "abc_epsilon_convergence", out_dir, DPI)
 
 
-def plot_posterior_predictive_fit(best_fit_json: Path, out_dir: Path):
-    """Compare Observed LIS vs. Calibrated Simulated TAT50 and TAT95 across specimen types."""
-    if not best_fit_json.exists():
+def plot_posterior_predictive_fit(
+    abc_dir: Path,
+    df_post: pd.DataFrame,
+    best_fit_json: Path,
+    out_dir: Path,
+    obs_csv: Path = Path("data/observed_2025_lis_by_specimen_month.csv"),
+):
+    """Compare Observed LIS vs. Best-Fit Calibrated Simulated TAT50 and TAT95 across all specimen groups."""
+    runs_jsonl = abc_dir / "abc_runs.jsonl"
+    if not runs_jsonl.exists() or df_post.empty:
         return
-    data = json.loads(best_fit_json.read_text(encoding="utf-8"))
-    by_type = data.get("by_type", {})
-    if not by_type:
+
+    obs_map = _load_observed_map(obs_csv, best_fit_json)
+    if not obs_map:
         return
 
-    types = sorted(by_type.keys())
-    obs_50 = [by_type[t]["obs_p50"] for t in types]
-    sim_50 = [by_type[t]["sim_p50"] for t in types]
-    obs_95 = [by_type[t]["obs_p95"] for t in types]
-    sim_95 = [by_type[t]["sim_p95"] for t in types]
+    best_id = int(df_post.sort_values("distance").iloc[0]["sample_id"])
+    best_reps = []
+    for line in runs_jsonl.read_text(encoding="utf-8").splitlines():
+        rec = json.loads(line)
+        if int(rec["sample_id"]) == best_id:
+            best_reps.append(rec["summary"])
+    if not best_reps:
+        return
+
+    types, obs_50, sim_50, obs_95, sim_95 = [], [], [], [], []
+    for label, sim_keys in SPECIMEN_ALIASES.items():
+        if label not in obs_map:
+            continue
+        rep_vals = [v for r in best_reps if (v := _pool_rep_summary(r, sim_keys)) is not None]
+        if not rep_vals:
+            continue
+        types.append(label)
+        sim_50.append(float(np.mean([v[0] for v in rep_vals])))
+        sim_95.append(float(np.mean([v[1] for v in rep_vals])))
+        obs_50.append(obs_map[label][0])
+        obs_95.append(obs_map[label][1])
+
+    if not types:
+        return
 
     x = np.arange(len(types))
     w = 0.36
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(max(9.0, 0.75 * len(types) + 2.5), 7.6), dpi=DPI, sharex=True)
 
-    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(max(8.5, 0.75 * len(types) + 3), 7.5), dpi=300, sharex=True)
-
-    # Panel A: TAT50
     ax1.bar(x - w / 2, obs_50, width=w, color="#4a4a4a", label="Observed LIS")
-    ax1.bar(x + w / 2, sim_50, width=w, color="#1f77b4", label="ABC-Calibrated Simulation")
+    ax1.bar(x + w / 2, sim_50, width=w, color="#1f77b4", label="ABC Best-Fit Simulation")
     ax1.set_ylabel("Median TAT (Hours)", fontsize=10)
-    ax1.set_title("Posterior Predictive Check: Observed LIS vs. ABC-Calibrated Turnaround Times",
+    ax1.set_ylim(0, max(max(sim_50), max(obs_50)) * 1.18)
+    ax1.set_title("Posterior Predictive Check: Observed LIS vs. ABC Best-Fit Turnaround Times",
                   fontsize=11.5, fontweight="bold")
     ax1.legend(loc="upper left", frameon=True, fontsize=9)
     ax1.grid(axis="y", ls=":", alpha=0.5)
 
-    # Panel B: TAT95
     ax2.bar(x - w / 2, obs_95, width=w, color="#4a4a4a", label="Observed LIS")
-    ax2.bar(x + w / 2, sim_95, width=w, color="#ff7f0e", label="ABC-Calibrated Simulation")
+    ax2.bar(x + w / 2, sim_95, width=w, color="#ff7f0e", label="ABC Best-Fit Simulation")
     ax2.set_ylabel("95th Percentile TAT (Hours)", fontsize=10)
+    ax2.set_ylim(0, max(max(sim_95), max(obs_95)) * 1.18)
     ax2.set_xticks(x)
     ax2.set_xticklabels(types, rotation=35, ha="right", fontsize=9)
     ax2.legend(loc="upper left", frameon=True, fontsize=9)
     ax2.grid(axis="y", ls=":", alpha=0.5)
 
-    for ax in (ax1, ax2):
-        for sp in ("top", "right"):
-            ax.spines[sp].set_visible(False)
+    fig.tight_layout()
+    save_both(fig, "abc_posterior_predictive_fit", out_dir, DPI)
+
+
+def plot_posterior_predictive_intervals(
+    abc_dir: Path,
+    df_post: pd.DataFrame,
+    best_fit_json: Path,
+    out_dir: Path,
+    obs_csv: Path = Path("data/observed_2025_lis_by_specimen_month.csv"),
+):
+    """Plot full accepted posterior predictive median and 95% CrI across all specimen groups vs. Observed LIS."""
+    runs_jsonl = abc_dir / "abc_runs.jsonl"
+    if not runs_jsonl.exists():
+        return
+
+    obs_map = _load_observed_map(obs_csv, best_fit_json)
+    if not obs_map:
+        return
+
+    accepted_ids = set(df_post["sample_id"].astype(int).tolist())
+    by_sample: dict[int, list[dict]] = {}
+    for line in runs_jsonl.read_text(encoding="utf-8").splitlines():
+        rec = json.loads(line)
+        sid = int(rec["sample_id"])
+        if sid in accepted_ids:
+            by_sample.setdefault(sid, []).append(rec["summary"])
+
+    if not by_sample:
+        return
+
+    types, p50_med, p50_lo, p50_hi, obs_50 = [], [], [], [], []
+    p95_med, p95_lo, p95_hi, obs_95 = [], [], [], []
+
+    for label, sim_keys in SPECIMEN_ALIASES.items():
+        if label not in obs_map:
+            continue
+        s50, s95 = [], []
+        for reps in by_sample.values():
+            rep_vals = [v for r in reps if (v := _pool_rep_summary(r, sim_keys)) is not None]
+            if rep_vals:
+                s50.append(float(np.mean([v[0] for v in rep_vals])))
+                s95.append(float(np.mean([v[1] for v in rep_vals])))
+
+        if not s50:
+            continue
+        types.append(label)
+        p50_med.append(np.median(s50))
+        p50_lo.append(np.percentile(s50, 2.5))
+        p50_hi.append(np.percentile(s50, 97.5))
+        obs_50.append(obs_map[label][0])
+
+        p95_med.append(np.median(s95))
+        p95_lo.append(np.percentile(s95, 2.5))
+        p95_hi.append(np.percentile(s95, 97.5))
+        obs_95.append(obs_map[label][1])
+
+    if not types:
+        return
+
+    x = np.arange(len(types))
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(max(9.0, 0.75 * len(types) + 2.5), 7.6), dpi=DPI, sharex=True)
+
+    yerr50 = [np.array(p50_med) - np.array(p50_lo), np.array(p50_hi) - np.array(p50_med)]
+    ax1.errorbar(x - 0.14, p50_med, yerr=yerr50, fmt="o", color="#1f77b4", ecolor="#6baed6",
+                 elinewidth=2.2, capsize=4, markersize=6, label="Posterior Predictive Median & 95% CrI")
+    ax1.scatter(x + 0.14, obs_50, marker="D", s=48, color="#d62728", zorder=4, label="Observed 2025 LIS")
+    ax1.set_ylabel("Median TAT (Hours)", fontsize=10)
+    ax1.set_ylim(0, max(max(p50_hi), max(obs_50)) * 1.18)
+    ax1.set_title("Full Posterior Predictive Distribution vs. Observed LIS Turnaround Times",
+                  fontsize=11.5, fontweight="bold")
+    ax1.legend(loc="upper left", frameon=True, fontsize=8.8)
+    ax1.grid(axis="y", ls=":", alpha=0.5)
+
+    yerr95 = [np.array(p95_med) - np.array(p95_lo), np.array(p95_hi) - np.array(p95_med)]
+    ax2.errorbar(x - 0.14, p95_med, yerr=yerr95, fmt="o", color="#ff7f0e", ecolor="#fdae6b",
+                 elinewidth=2.2, capsize=4, markersize=6, label="Posterior Predictive Median & 95% CrI")
+    ax2.scatter(x + 0.14, obs_95, marker="D", s=48, color="#d62728", zorder=4, label="Observed 2025 LIS")
+    ax2.set_ylabel("95th Percentile TAT (Hours)", fontsize=10)
+    ax2.set_ylim(0, max(max(p95_hi), max(obs_95)) * 1.18)
+    ax2.set_xticks(x)
+    ax2.set_xticklabels(types, rotation=35, ha="right", fontsize=9)
+    ax2.legend(loc="upper left", frameon=True, fontsize=8.8)
+    ax2.grid(axis="y", ls=":", alpha=0.5)
 
     fig.tight_layout()
-    out_path = out_dir / "abc_posterior_predictive_fit.png"
-    fig.savefig(out_path)
-    plt.close(fig)
-    print(f"--> Saved: {out_path}")
+    save_both(fig, "abc_posterior_predictive_intervals", out_dir, DPI)
+
+
+def plot_shrinkage_summary(df_post: pd.DataFrame, priors: list[dict], out_dir: Path):
+    """Normalized [0, 1] forest plot showing prior-to-posterior uncertainty shrinkage and baseline defaults."""
+    try:
+        import params_config.params_d3 as p
+    except Exception:
+        p = None
+
+    names, med_norm, lo_norm, hi_norm, def_norm, shrink_labels = [], [], [], [], [], []
+    for pr in priors:
+        nm = pr["name"]
+        plo, phi = float(pr["lo"]), float(pr["hi"])
+        span = max(phi - plo, 1e-9)
+        vals = df_post[nm].to_numpy(dtype=float)
+        q025, med, q975 = np.percentile(vals, [2.5, 50.0, 97.5])
+
+        names.append(nm)
+        med_norm.append((med - plo) / span)
+        lo_norm.append((q025 - plo) / span)
+        hi_norm.append((q975 - plo) / span)
+        shrink_pct = max(0.0, (1.0 - (q975 - q025) / span) * 100.0)
+        shrink_labels.append(f"-{shrink_pct:.0f}% width")
+
+        if p is not None and hasattr(p, nm):
+            raw_def = getattr(p, nm)
+            def_val = 0.0 if pr["kind"] == "tuple_shift" else float(raw_def)
+            def_norm.append((def_val - plo) / span)
+        else:
+            def_norm.append(np.nan)
+
+    y = np.arange(len(names))
+    fig, ax = plt.subplots(figsize=(8.8, max(3.6, 0.55 * len(names) + 1.4)), dpi=DPI)
+
+    ax.hlines(y, 0.0, 1.0, color="#cfd6df", lw=6.0, label="Uniform Prior Range (100% Width)")
+    ax.hlines(y, lo_norm, hi_norm, color="#1f77b4", lw=6.0, label="Posterior 95% Credible Interval")
+    ax.scatter(med_norm, y, color="#0b3d91", s=65, zorder=4, label="Posterior Median")
+    valid_def = ~np.isnan(def_norm)
+    if np.any(valid_def):
+        ax.scatter(np.array(def_norm)[valid_def], y[valid_def], marker="D", s=55, color="#d62728",
+                   zorder=5, label="Baseline Default (params_d3)")
+
+    for yi, lbl in zip(y, shrink_labels):
+        ax.text(1.02, yi, lbl, va="center", ha="left", fontsize=8.5, color="#333333")
+
+    ax.set_yticks(y)
+    ax.set_yticklabels(names, fontsize=9)
+    ax.set_xlim(-0.03, 1.18)
+    ax.set_xlabel("Normalized Parameter Scale (0 = Prior Lower Bound, 1 = Prior Upper Bound)", fontsize=9.5)
+    ax.set_title("Prior-to-Posterior Uncertainty Shrinkage & Parameter Identifiability",
+                 fontsize=11.5, fontweight="bold")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.45, -0.14), ncol=2, frameon=True, fontsize=8.2)
+    ax.grid(axis="x", ls=":", alpha=0.5)
+
+    fig.tight_layout()
+    save_both(fig, "abc_shrinkage_summary", out_dir, DPI)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dir", default="results_experiments/abc", help="Directory containing ABC output files")
     ap.add_argument("--out", default=None, help="Output folder for PNG figures (defaults to --dir/figs)")
+    ap.add_argument("--obs", default="data/observed_2025_lis_by_specimen_month.csv", help="Observed LIS CSV path")
     a = ap.parse_args()
 
     abc_dir = Path(a.dir)
     out_dir = Path(a.out) if a.out else abc_dir / "figs"
     out_dir.mkdir(parents=True, exist_ok=True)
+    obs_csv = Path(a.obs)
 
     all_csv = abc_dir / "abc_all_draws.csv"
     post_csv = abc_dir / "abc_posterior.csv"
@@ -231,8 +509,10 @@ def main():
     plot_prior_vs_posterior(df_all, df_post, priors, out_dir)
     plot_joint_pairs(df_all, df_post, priors, out_dir)
     plot_epsilon_convergence(df_all, df_post, out_dir)
-    plot_posterior_predictive_fit(best_json, out_dir)
-    print(f"\nAll ABC calibration figures saved to: {out_dir.resolve()}")
+    plot_posterior_predictive_fit(abc_dir, df_post, best_json, out_dir, obs_csv)
+    plot_posterior_predictive_intervals(abc_dir, df_post, best_json, out_dir, obs_csv)
+    plot_shrinkage_summary(df_post, priors, out_dir)
+    print(f"\nAll ABC calibration figures (labelled & unlabelled) saved to: {out_dir.resolve()}")
 
 
 if __name__ == "__main__":

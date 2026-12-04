@@ -1,0 +1,16 @@
+{
+  "iterations": 10,
+  "sim_days": 60.0,
+  "seed": 42,
+  "overrides": {
+    "final_read_delay_other_hours": [
+      0.5,
+      1.0
+    ]
+  },
+  "initial_conditions": null,
+  "ttp_source": {},
+  "warmup_days": 7.0,
+  "cooldown_days": 20.0,
+  "scheduled_reads_enabled": true
+}

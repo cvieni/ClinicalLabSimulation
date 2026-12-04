@@ -19,6 +19,7 @@ Sim_d7/
 Sim_d8/
 
 # Ignore output & data directories inside Sim_d5 (or anywhere in project)
+.git/objects/
 **/__pycache__/
 **/.vscode/
 **/cache/
@@ -48,3 +49,4 @@ Sim_d8/
 !Sim_d9/results_experiments/**/*.csv
 Sim_d9/params_config/*_OLD.json
 !Sim_d9/results_experiments/**/*.csv
+!Sim_d9/results_experiments/scenarios_manifest.json

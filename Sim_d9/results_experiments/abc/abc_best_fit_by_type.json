@@ -1,0 +1,34 @@
+{
+  "theta": {
+    "positive_specimen_rate": 0.1416,
+    "maldi_testing_percent": 0.8487,
+    "read_min_incubation_primary_hours": 15.776,
+    "Phoenix_test_percent": 0.3409,
+    "plate_read_hours_weekday": 0.5803
+  },
+  "overrides": {
+    "positive_specimen_rate": 0.1416,
+    "maldi_testing_percent": 0.8487,
+    "read_min_incubation_primary_hours": 15.776,
+    "Phoenix_test_percent": 0.3409,
+    "plate_read_hours_weekday": [
+      7.58,
+      15.58
+    ]
+  },
+  "distance": 13.284419451454788,
+  "by_type": {
+    "Tissue": {
+      "sim_p50": 137.65,
+      "obs_p50": 196.1,
+      "sim_p95": 355.4,
+      "obs_p95": 344.14
+    },
+    "Wound": {
+      "sim_p50": 108.85,
+      "obs_p50": 109.78,
+      "sim_p95": 345.3,
+      "obs_p95": 289.67
+    }
+  }
+}

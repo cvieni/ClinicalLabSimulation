@@ -1,24 +1,27 @@
 #!/usr/bin/env python3
 """
-Parameter sensitivity analysis: Tornado plots for median and 95th percentile TAT.
+Parameter sensitivity analysis: Tornado plots for median and 95th percentile TAT,
+grouped on the y-axis by the functional categories in sensitivity_params.py.
 
 Reads one-at-a-time sensitivity runs produced by run_sensitivity.py
 (results_experiments/sens/<param>__lo and <param>__hi, plus manifest.csv),
 compared against the common baseline paired by Monte Carlo replication.
 
-Outputs (in Sim_d8/manuscript_png/FigS8_SensiAnalysis):
+Outputs (in Sim_d9/manuscript_png/FigS8_SensiAnalysis):
     FigS8A_tornado_median_tat_labelled.png & _unlabelled.png
     FigS8B_tornado_p95_tat_labelled.png & _unlabelled.png
     table_parameter_sensitivity.csv
 
 Run:
-    python FigS8_SensitivityAnalysis.py
+    python FigS8_SensitivityAnalysis_2.py
 """
-import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+SCRIPT_DIR = Path(__file__).resolve().parent
+SIM_DIR = SCRIPT_DIR.parent
+sys.path.insert(0, str(SCRIPT_DIR))
+sys.path.insert(0, str(SIM_DIR))
 
 import numpy as np
 import pandas as pd
@@ -30,11 +33,9 @@ from matplotlib.patches import Patch
 from scipy import stats
 
 import fig_common as fc
+from sensitivity_params import PARAMS
 
 # =========================================================== SETTINGS (edit these) ===========================================================
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
-SIM_DIR = Path(__file__).resolve().parent.parent
-
 OUTPUT_DIR = SIM_DIR / "manuscript_png/FigS8_SensiAnalysis"
 SENS_DIR = SIM_DIR / "results_experiments/sens"
 BASELINE_DIR = SIM_DIR / "results_experiments/scn_baseline"
@@ -61,30 +62,42 @@ LEVEL_COLORS = {
 
 # Fixed X-axis limits & ticks (set to None for automatic scaling)
 P50_XLIM = (-1.5, 1.5)
-P50_XTICKS = np.arange(-1.50, 1.5, 0.5)
+P50_XTICKS = np.arange(-1.50, 1.51, 0.5)
 
 P95_XLIM = (-1.5, 1.5)
-P95_XTICKS = np.arange(-1.50, 1.5, 0.5)
+P95_XTICKS = np.arange(-1.50, 1.51, 0.5)
 
 # Optional display names for parameters (falls back to formatted parameter name)
 PARAMETER_LABELS = {
     "positive_specimen_rate": "Culture positivity rate",
     "phoenix_run_time_hours": "Phoenix AST run time",
+    "polymicrobial_Bcx_rate": "Polymicrobial BCx rate",
+    "Phoenix_test_percent": "Phoenix test percent",
 }
 
 # Optional filter: list parameter names to include, or None to include all found in SENS_DIR
 ONLY_PARAMETERS = None
 
-# Optional explicit top-to-bottom parameter order shared across both plots, or None to rank by RANK_BY_METRIC
-PARAMETER_ORDER = None
-RANK_BY_METRIC = "p50"       # "p50" or "p95" — determines shared parameter ordering when PARAMETER_ORDER is None
+# Group ordering matching sensitivity_params.py (set WITHIN_GROUP_SORT = "rank" or "params_file")
+GROUP_ORDER = [
+    "Reads & incubation",
+    "Positivity & work-up",
+    "MALDI / Phoenix",
+    "Final report",
+    "Tech time",
+    "Stool bench tests",
+    "Structural",
+]
+WITHIN_GROUP_SORT = "params_file"   # "params_file" = exact order in sensitivity_params.py; "rank" = largest |delta| first within group
+RANK_BY_METRIC = "p50"              # used only when WITHIN_GROUP_SORT == "rank"
+GROUP_GAP = 0.65                    # vertical spacing between parameter groups
 
-# Figure dimensions
+# Figure dimensions (None = auto-height scaled to parameter + group count)
 PNG_WIDTH = 6.5
-PNG_HEIGHT = 3.0
+PNG_HEIGHT = None
 LEFT_MARGIN_IN = 0.0
 RIGHT_MARGIN_IN = 0.0
-BOTTOM_MARGIN_IN = 0.00
+BOTTOM_MARGIN_IN = 0.0
 TOP_MARGIN_IN = 0.0
 DPI = 300
 LEGEND_COLUMNS = 2
@@ -109,6 +122,9 @@ GROUPS = {
     "Urine_Inv": ["Urine_Invasive"],
 }
 # ==============================================================================================================================================
+
+PARAM_TO_GROUP = {entry["name"]: entry["group"] for entry in PARAMS}
+PARAM_FILE_INDEX = {entry["name"]: idx for idx, entry in enumerate(PARAMS)}
 
 
 def save_both(fig, stem, out_dir: Path = OUTPUT_DIR, dpi: int = DPI):
@@ -216,15 +232,16 @@ def load_observed_tat():
 
 
 def discover_sensitivity_runs():
-    """Find (parameter, level, folder) runs from SENS_DIR/manifest.csv or <param>__lo|hi folders."""
+    """Find (parameter, level, folder) runs from SENS_DIR/manifest.csv and all <param>__lo|hi folders."""
     if not SENS_DIR.exists():
         raise SystemExit(
             f"Sensitivity folder not found: {SENS_DIR}\n"
             f"Run: python run_sensitivity.py --iterations 30 --sim-days 60 --seed 42 --baseline-dir results_experiments/scn_baseline"
         )
 
+    seen = set()
     runs = []
-    base_dir = BASELINE_DIR if BASELINE_DIR.exists() else (SENS_DIR / "_baseline")
+    base_dir = (SENS_DIR / "_baseline") if (SENS_DIR / "_baseline" / "run_table.csv").exists() else BASELINE_DIR
     manifest_path = SENS_DIR / "manifest.csv"
 
     if manifest_path.exists():
@@ -236,24 +253,27 @@ def discover_sensitivity_runs():
             if not folder.is_absolute():
                 folder = (SIM_DIR / folder).resolve()
             if param == "baseline" or lev == "base":
-                if folder.exists():
+                if (folder / "run_table.csv").exists():
                     base_dir = folder
                 continue
             if ONLY_PARAMETERS and param not in ONLY_PARAMETERS:
                 continue
-            if (folder / "run_table.csv").exists():
+            if (folder / "run_table.csv").exists() and (param, lev) not in seen:
+                seen.add((param, lev))
                 runs.append((param, lev, folder))
-    else:
-        for d in sorted(SENS_DIR.iterdir()):
-            if not d.is_dir() or "__" not in d.name:
-                continue
-            param, lev = d.name.rsplit("__", 1)
-            if lev not in LEVELS:
-                continue
-            if ONLY_PARAMETERS and param not in ONLY_PARAMETERS:
-                continue
-            if (d / "run_table.csv").exists():
-                runs.append((param, lev, d))
+
+    # Also scan all <param>__lo|hi subdirectories directly so partial/stale manifest.csv never hides runs
+    for d in sorted(SENS_DIR.iterdir()):
+        if not d.is_dir() or "__" not in d.name:
+            continue
+        param, lev = d.name.rsplit("__", 1)
+        if lev not in LEVELS:
+            continue
+        if ONLY_PARAMETERS and param not in ONLY_PARAMETERS:
+            continue
+        if (d / "run_table.csv").exists() and (param, lev) not in seen:
+            seen.add((param, lev))
+            runs.append((param, lev, d))
 
     return base_dir, runs
 
@@ -290,6 +310,7 @@ def sensitivity_frames() -> pd.DataFrame:
             ci = stats.t.ppf(0.975, n - 1) * se if n > 1 else np.nan
 
             results.append({
+                "group": PARAM_TO_GROUP.get(parameter, "Other"),
                 "parameter": parameter,
                 "level": level,
                 "metric": metric,
@@ -302,29 +323,48 @@ def sensitivity_frames() -> pd.DataFrame:
     return pd.DataFrame(results)
 
 
-def resolve_parameter_order(data: pd.DataFrame) -> list[str]:
-    """Determine a single consistent parameter ordering shared across all tornado plots."""
+def build_grouped_layout(data: pd.DataFrame) -> list[tuple[str, list[str], list[float]]]:
+    """Return [(group_name, [param, ...], [y_pos, ...]), ...] ordered like sensitivity_params.py."""
     available = list(dict.fromkeys(data["parameter"].tolist()))
-    if PARAMETER_ORDER:
-        ordered = [p for p in PARAMETER_ORDER if p in available]
-        remaining = [p for p in available if p not in ordered]
-        return ordered + remaining
 
+    # Compute impact magnitude for optional within-group ranking
     ref = data[data["metric"] == RANK_BY_METRIC]
     if ref.empty:
         ref = data
-    ranking = (
-        ref.groupby("parameter")["mean_delta"]
-        .apply(lambda x: x.abs().max())
-        .sort_values(ascending=False)
-    )
-    return ranking.index.tolist()
+    impact = ref.groupby("parameter")["mean_delta"].apply(lambda x: x.abs().max()).to_dict()
+
+    # Preserve GROUP_ORDER from sensitivity_params.py, plus any uncategorized group at bottom
+    present_groups = []
+    for g in GROUP_ORDER:
+        if any(PARAM_TO_GROUP.get(p, "Other") == g for p in available):
+            present_groups.append(g)
+    for p in available:
+        g = PARAM_TO_GROUP.get(p, "Other")
+        if g not in present_groups:
+            present_groups.append(g)
+
+    layout = []
+    y_cursor = 0.0
+    for g_idx, grp in enumerate(present_groups):
+        if g_idx > 0:
+            y_cursor += GROUP_GAP
+        grp_params = [p for p in available if PARAM_TO_GROUP.get(p, "Other") == grp]
+        if WITHIN_GROUP_SORT == "rank":
+            grp_params.sort(key=lambda p: (-impact.get(p, 0.0), PARAM_FILE_INDEX.get(p, 9999)))
+        else:
+            grp_params.sort(key=lambda p: PARAM_FILE_INDEX.get(p, 9999))
+
+        ys = [y_cursor + k for k in range(len(grp_params))]
+        layout.append((grp, grp_params, ys))
+        y_cursor += len(grp_params)
+
+    return layout
 
 
 def tornado_plot(
     data: pd.DataFrame,
     metric: str,
-    parameter_order: list[str],
+    layout: list[tuple[str, list[str], list[float]]],
     xlabel: str,
     filename: str,
     xlim=None,
@@ -335,7 +375,11 @@ def tornado_plot(
     if s.empty:
         raise ValueError(f"No data available for {metric}")
 
-    h_in = PNG_HEIGHT if PNG_HEIGHT else max(3.2, 0.42 * len(parameter_order) + 1.4)
+    all_params = [p for _, params, _ in layout for p in params]
+    all_ys = [y for _, _, ys in layout for y in ys]
+    max_y = max(all_ys)
+
+    h_in = PNG_HEIGHT if PNG_HEIGHT else max(3.6, 0.28 * (max_y + 1) + 1.2)
 
     fig, ax = fc.new_fig(
         PNG_WIDTH,
@@ -345,41 +389,6 @@ def tornado_plot(
         bottom_in=BOTTOM_MARGIN_IN,
         top_in=TOP_MARGIN_IN,
     )
-
-    offsets = np.linspace(-0.18, 0.18, len(LEVELS))
-
-    for i, parameter in enumerate(parameter_order):
-        for j, level in enumerate(LEVELS):
-            r = s[(s["parameter"] == parameter) & (s["level"] == level)]
-            if r.empty:
-                continue
-            r = r.iloc[0]
-            mean = r["mean_delta"]
-            ci = r["ci95"]
-            xerr = ci if np.isfinite(ci) else None
-
-            ax.barh(
-                i + offsets[j],
-                mean,
-                xerr=xerr,
-                height=0.30,
-                color=LEVEL_COLORS[level],
-                edgecolor="white",
-                linewidth=0.4,
-                error_kw={
-                    "elinewidth": 0.9,
-                    "capsize": 2,
-                    "capthick": 0.8,
-                },
-            )
-
-    ax.axvline(0, color=fc.INK, linewidth=0.9, linestyle="-", zorder=0)
-
-    labels = [PARAMETER_LABELS.get(p, p.replace("_", " ").capitalize()) for p in parameter_order]
-    ax.set_yticks(range(len(parameter_order)))
-    ax.set_yticklabels(labels)
-    ax.set_ylim(-0.6, len(parameter_order) - 0.4)
-    ax.invert_yaxis()
 
     if xlim is not None:
         ax.set_xlim(*xlim)
@@ -392,11 +401,70 @@ def tornado_plot(
         max_extent *= 1.12
         ax.set_xlim(-max_extent, max_extent)
 
+    x_lo, x_hi = ax.get_xlim()
+    offsets = np.linspace(-0.18, 0.18, len(LEVELS))
+
+    # Draw subtle alternating group background bands, group separators, and right-aligned group headers
+    for g_idx, (grp_name, _, ys) in enumerate(layout):
+        y_top = ys[0] - 0.5
+        y_bot = ys[-1] + 0.5
+        if g_idx % 2 == 1:
+            ax.axhspan(y_top, y_bot, color="#f4f6f9", zorder=0)
+        if g_idx > 0:
+            sep_y = y_top - (GROUP_GAP / 2.0)
+            ax.axhline(sep_y, color="#bfc6d0", linewidth=0.7, linestyle="--", zorder=1)
+        ax.text(
+            x_hi - 0.02 * (x_hi - x_lo),
+            ys[0] - 0.36,
+            grp_name,
+            ha="right",
+            va="top",
+            fontsize=6.5,
+            fontweight="bold",
+            color="#4a5568",
+            zorder=4,
+        )
+
+    for grp_name, params, ys in layout:
+        for parameter, y_pos in zip(params, ys):
+            for j, level in enumerate(LEVELS):
+                r = s[(s["parameter"] == parameter) & (s["level"] == level)]
+                if r.empty:
+                    continue
+                r = r.iloc[0]
+                mean = r["mean_delta"]
+                ci = r["ci95"]
+                xerr = ci if np.isfinite(ci) else None
+
+                ax.barh(
+                    y_pos + offsets[j],
+                    mean,
+                    xerr=xerr,
+                    height=0.30,
+                    color=LEVEL_COLORS[level],
+                    edgecolor="white",
+                    linewidth=0.4,
+                    zorder=3,
+                    error_kw={
+                        "elinewidth": 0.9,
+                        "capsize": 2,
+                        "capthick": 0.8,
+                    },
+                )
+
+    ax.axvline(0, color=fc.INK, linewidth=0.9, linestyle="-", zorder=2)
+
+    labels = [PARAMETER_LABELS.get(p, p.replace("_", " ").capitalize()) for p in all_params]
+    ax.set_yticks(all_ys)
+    ax.set_yticklabels(labels)
+    ax.set_ylim(-0.6, max_y + 0.6)
+    ax.invert_yaxis()
+
     if xticks is not None:
         ax.set_xticks(xticks)
 
     ax.set_xlabel(xlabel)
-    ax.set_ylabel("Parameter")
+    ax.set_ylabel("Parameter (grouped by workflow module)")
     ax.grid(axis="x", alpha=0.25, linewidth=0.6)
     ax.grid(axis="y", visible=False)
 
@@ -437,23 +505,23 @@ def main():
     )
 
     observed = load_observed_tat()
-    shared_order = resolve_parameter_order(results)
+    layout = build_grouped_layout(results)
 
     tornado_plot(
-            results,
-            metric="p50",
-            parameter_order=shared_order,
-            xlabel="Change in median TAT vs baseline (hours)",
-            filename="FigS8A_tornado_median_tat",
-            xlim=P50_XLIM,
-            xticks=P50_XTICKS,
-            observed=observed,
+        results,
+        metric="p50",
+        layout=layout,
+        xlabel="Change in median TAT vs baseline (hours)",
+        filename="FigS8A_tornado_median_tat",
+        xlim=P50_XLIM,
+        xticks=P50_XTICKS,
+        observed=observed,
     )
 
     tornado_plot(
         results,
         metric="p95",
-        parameter_order=shared_order,
+        layout=layout,
         xlabel="Change in 95th percentile TAT vs baseline (hours)",
         filename="FigS8B_tornado_p95_tat",
         xlim=P95_XLIM,

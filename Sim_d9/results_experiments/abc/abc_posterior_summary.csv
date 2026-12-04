@@ -1,0 +1,6 @@
+parameter,prior_lo,prior_hi,posterior_median,ci_2_5,ci_97_5,min_distance_draw
+positive_specimen_rate,0.09,0.15,0.1396,0.1225,0.1484,0.1416
+maldi_testing_percent,0.5249999999999999,0.875,0.771,0.6045,0.8629,0.8487
+read_min_incubation_primary_hours,12.0,20.0,17.5299,13.353,19.7068,15.776
+Phoenix_test_percent,0.30000000000000004,0.5,0.4163,0.3131,0.4946,0.3409
+plate_read_hours_weekday,-1.0,1.0,-0.0157,-0.8833,0.774,0.5803
