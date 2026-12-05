@@ -328,8 +328,13 @@ mean_biochem_screen_time = 10.0
 
 # Phenix & MALDI workup
 phoenix_max_wait = 12 * 60 # wait 12 hours max before timing out phoenix
+
 maldi_testing_percent = 0.70
 Phoenix_test_percent = 0.4
+# ---- From ABC
+# maldi_testing_percent = 0.67
+# Phoenix_test_percent = 0.37
+
 
 # minutes of tech time to spot ONE isolate
 min_MALDI_prep_time = 0.25 # 15 sec            

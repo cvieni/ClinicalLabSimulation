@@ -349,7 +349,7 @@ SPECIMEN_TYPES = {
         "media_req": {"Blood_Agar": 1, "Chocolate_Agar": 1, "MacConkey": 1, "CNA_Agar": 1},
         "plating_time_range": (0.1, typical_max_plating_time),         
         "tech_review_range": (2.0, 5.0), 
-        "positivity_rate": 0.15,
+        "positivity_rate": 0.13,
         "initial_vol": 100,
         "daily_volume_mean": get_param("Wound_other", "daily_volume_mean"),
         "accession_time_config": get_accession_config("Wound_other"),

@@ -7,6 +7,13 @@
     "kind": "scalar"
   },
   {
+    "name": "maldi_testing_percent",
+    "lo": 0.5249999999999999,
+    "hi": 0.875,
+    "is_int": false,
+    "kind": "scalar"
+  },
+  {
     "name": "positivity_rate.Urine_NonInvasive",
     "spec_type": "Urine_NonInvasive",
     "lo": 0.2,
@@ -23,10 +30,11 @@
     "kind": "specimen_positivity"
   },
   {
-    "name": "maldi_testing_percent",
-    "lo": 0.5249999999999999,
-    "hi": 0.875,
+    "name": "positivity_rate.BCx",
+    "spec_type": "BCx",
+    "lo": 0.06,
+    "hi": 0.18,
     "is_int": false,
-    "kind": "scalar"
+    "kind": "specimen_positivity"
   }
 ]
