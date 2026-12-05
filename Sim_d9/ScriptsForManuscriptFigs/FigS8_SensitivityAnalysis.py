@@ -94,7 +94,7 @@ GROUP_GAP = 0.65                    # vertical spacing between parameter groups
 
 # Figure dimensions (None = auto-height scaled to parameter + group count)
 PNG_WIDTH = 6.5
-PNG_HEIGHT = None
+PNG_HEIGHT = 13
 LEFT_MARGIN_IN = 0.0
 RIGHT_MARGIN_IN = 0.0
 BOTTOM_MARGIN_IN = 0.0
