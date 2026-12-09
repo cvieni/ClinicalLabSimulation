@@ -435,9 +435,33 @@ def _specimen_workflow(env, spec_id, spec_type, resources, inventory, tracker,
     # ---- 1. arrival & pre-analytical rejection --------------------------------------
     tracker.log_event(spec_id, spec_type, EV.ARRIVED, env.now)
 
-    # ---- 1b. consume blood culture bottles for Bcx and Body Fluids ---------------
+   # ---- 1b. consume blood culture bottles for Bcx and Body Fluids ---------------
     arrival_media = spec_cfg.get("arrival_media_req")
+    # if arrival_media:
+    #     bottles_allocated = yield from consume_media_inventory(env, inventory, tracker, spec_id, spec_type, arrival_media)
+    #     if not bottles_allocated:
+    #         tracker.log_event(spec_id, spec_type, EV.ABORTED, env.now)
+    #         return
+
+    # MODIFY THE ABOVE CODE TO THIS
+    # ALLOWS for user to OVERRIDE SpecimenConfig with desired number of blood culture bottles per arrival
+    # For example, during shortage maybe we only run 1 aerobic bottle and 0 anaerobic bottles 
     if arrival_media:
+        if is_blood_culture:
+            aerobic_bottle_num = int(p.bcx_aerobe_bottles_per_arrival)
+            ANaerobic_bottle_num = int(p.bcx_anaerobe_bottles_per_arrival)
+            if aerobic_bottle_num >= 0 or ANaerobic_bottle_num >= 0:
+                arrival_media = dict(arrival_media)
+                if aerobic_bottle_num >= 0:
+                    arrival_media["Aerobe_Blood_culture_bottles"] = aerobic_bottle_num
+                if ANaerobic_bottle_num >= 0:
+                    arrival_media["Anerobe_Blood_culture_bottles"] = ANaerobic_bottle_num
+                arrival_media = {k: v for k, v in arrival_media.items() if v > 0}
+                if not arrival_media:
+                    raise ValueError(
+                        f"Invalid BCx bottle override for {spec_id}: at least one bottle must be > 0 "
+                        f"(got aerobe={aerobic_bottle_num}, anaerobe={ANaerobic_bottle_num})."
+                    )
         bottles_allocated = yield from consume_media_inventory(env, inventory, tracker, spec_id, spec_type, arrival_media)
         if not bottles_allocated:
             tracker.log_event(spec_id, spec_type, EV.ABORTED, env.now)

@@ -220,6 +220,13 @@ batch_size=10
 # If a batch is taking more then max_wait time, tech takes all available plates for workup
 max_wait=10
 
+# ==============================================================================
+# Scenario overides ---------------
+# ==============================================================================
+# Used to override from scenario call the situation where if we are limited in bcx bottles we can run 1 aerobe and 0 anaerobic bottles
+bcx_aerobe_bottles_per_arrival      = -1
+bcx_anaerobe_bottles_per_arrival    = -1
+
 
 # ==============================================================================
 # Operational/Global Parameters

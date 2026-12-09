@@ -220,6 +220,13 @@ batch_size=10
 # If a batch is taking more then max_wait time, tech takes all available plates for workup
 max_wait=10
 
+# ==============================================================================
+# Scenario overides ---------------
+# ==============================================================================
+# Used to override from scenario call the situation where if we are limited in bcx bottles we can run 1 aerobe and 0 anaerobic bottles
+bcx_aerobe_bottles_per_arrival      = -1
+bcx_anaerobe_bottles_per_arrival    = -1
+
 
 # ==============================================================================
 # Operational/Global Parameters
@@ -417,6 +424,7 @@ polymicrobial_Bcx_rate_max = 0.15
 # Rough average of 6 and 15...
 polymicrobial_Bcx_rate = 0.105
 
+
 # =================================================================================
 
 # workup_required_rate = 0.30        # Z: proportion of positive / multi-organism samples that need repeat workup
@@ -433,6 +441,8 @@ four_colony_blood_percent = 0.01
 second_colony_percent = 0.20
 third_colony_percent = 0.1
 four_colony_percent = 0.05
+
+
 
 
 # -------- Need to subculture

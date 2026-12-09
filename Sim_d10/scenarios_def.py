@@ -97,43 +97,51 @@ def sweep_volume_all(factors, media=True):
     """Everything scaled (new client / 1.5x testing volume), named all_x<factor>. Media policy scaled too by default."""
     return {f"all_x{f:g}": combine(volume_all(f), media_x(f) if media else _blank()) for f in factors}
 
+def bcx_bottles(aerobe: int, anaerobe: int):
+    return param(
+        bcx_aerobe_bottles_per_arrival=int(aerobe),
+        bcx_anaerobe_bottles_per_arrival=int(anaerobe),
+    )
 
-
-
-
-# SCENARIOS = {
-#     "baseline": _blank(),
-#     "no_float": combine(staff_set("tech_float_accession", 0), staff_set("tech_float_newroutine", 0)),
-#     "evening_routine_plus1": staff_add("tech_routine", 1, shift="Evening"),
-#     "stool_biochem_x2": param(stool_biochem_time_multiplier=2.0),
-#     # ---- examples (uncomment / edit) ----
-#     # "new_client_bcx_plus2000": combine(volume_add("BCx", 2000), instrument("bc_instrument", 864)),
-#     # "volume_x1.5_all": combine(volume_all(1.5), media_x(1.5)),
-#     # **sweep_volume_all([1.25, 1.5, 2.0, 2.5]),        # -> all_x1.25 ... used by the breaking-point figure
-#     # **sweep_volume_add("BCx", [500, 1000, 2000]),
-#     # **sweep_volume("BCx", [1.25, 1.5, 2.0]),
-# }
-# SCENARIOS["no_biochem"] = param(biochem_tests_enabled=0)            # all bench tests off (oxidase/TSI/indole/catalase/PBP2a/latex)
-
-
+_BCX_BOTTLES = ["Aerobe_Blood_culture_bottles", "Anerobe_Blood_culture_bottles"]
 
 SCENARIOS = {
     "baseline": _blank(),
 
     # --- Volume Sweeps ---
     **sweep_volume_all([1.25, 1.5, 2.0, 2.5, 3.0]),
-    **sweep_volume("BCx", [1.5, 2.0, 3.0, 5.0]),
+    **sweep_volume("BCx", [0.25, 0.5, 0.75, 1.25, 1.5, 2.0, 3.0, 5.0]),
     "Urine_Vol_1pt5x": combine(volume_x("Urine_NonInvasive", 1.5), volume_x("Urine_Invasive", 1.5)),
     "Urine_Vol_2pt0x": combine(volume_x("Urine_NonInvasive", 2.0), volume_x("Urine_Invasive", 2.0)),
+    "Stool_Vol_0pt5x": combine(volume_x("Stool_Ecoli", 0.5), volume_x("Stool_Campy", 0.5), volume_x("Stool_Vibrio", 0.5), volume_x("Stool_Yersinia", 0.5),),
+    "Stool_Vol_0pt75x": combine(volume_x("Stool_Ecoli", 0.75), volume_x("Stool_Campy", 0.75), volume_x("Stool_Vibrio", 0.75), volume_x("Stool_Yersinia", 0.75),),
     "Stool_Vol_1pt5x": combine(volume_x("Stool_Ecoli", 1.5), volume_x("Stool_Campy", 1.5), volume_x("Stool_Vibrio", 1.5), volume_x("Stool_Yersinia", 1.5),),
     "Stool_Vol_2pt0x": combine(volume_x("Stool_Ecoli", 2.0), volume_x("Stool_Campy", 2.0), volume_x("Stool_Vibrio", 2.0), volume_x("Stool_Yersinia", 2.0),),
+    "Stool_Vol_3pt0x": combine(volume_x("Stool_Ecoli", 3.0), volume_x("Stool_Campy", 3.0), volume_x("Stool_Vibrio", 3.0), volume_x("Stool_Yersinia", 3.0),),
     "Stool_Vol_5pt0x": combine(volume_x("Stool_Ecoli", 5.0), volume_x("Stool_Campy", 5.0), volume_x("Stool_Vibrio", 5.0), volume_x("Stool_Yersinia", 5.0),),
 
     # --- Shortages ---
-    "BCx_Bottle_Shortage_0pt5":     media_x(0.5, media=["Aerobe_Blood_culture_bottles", "Anerobe_Blood_culture_bottles"], lead_time_days=5.0,),
-    "BCx_Bottle_Shortage_0pt25":    media_x(0.25, media=["Aerobe_Blood_culture_bottles", "Anerobe_Blood_culture_bottles"], lead_time_days=5.0,),
+    "BCx_Bottle_Shortage_0pt75":     media_x(0.75, media=_BCX_BOTTLES, lead_time_days=5.0,),
+    "BCx_Bottle_Shortage_0pt5":     media_x(0.5, media=_BCX_BOTTLES, lead_time_days=5.0,),
+    "BCx_Bottle_Shortage_0pt25":    media_x(0.25, media=_BCX_BOTTLES, lead_time_days=5.0,),
+    # Agar shortage -------
     "BloodAgar__Shortage_0pt5":     media_x(0.5, media="Blood_Agar", lead_time_days=5.0),
     "BloodAgar__Shortage_0pt25":    media_x(0.25, media="Blood_Agar", lead_time_days=5.0),
+    "BloodAgar__Shortage_0pt1":    media_x(0.1, media="Blood_Agar", lead_time_days=5.0),
+
+    # --- Blood Culture Bottle-per-Order Stewardship Scenarios ---
+    # "BCx_1Aer_0Ana_Plus_Vol0pt75": combine(bcx_bottles(1, 0), volume_x("BCx", 0.75)),
+    # "BCx_1Aer_0Ana_Plus_Vol0pt5":  combine(bcx_bottles(1, 0), volume_x("BCx", 0.5)),
+    # "BCx_1Aer_0Ana_Plus_Vol0pt25": combine(bcx_bottles(1, 0), volume_x("BCx", 0.25)),
+
+    "BCx_1Aer_0Ana_Plus_Vol0pt75": combine(bcx_bottles(1, 0),  media_x(0.75, media=_BCX_BOTTLES, lead_time_days=5.0,)),
+    "BCx_1Aer_0Ana_Plus_Vol0pt5":  combine(bcx_bottles(1, 0),  media_x(0.5, media=_BCX_BOTTLES, lead_time_days=5.0,)),
+    "BCx_1Aer_0Ana_Plus_Vol0pt25": combine(bcx_bottles(1, 0),  media_x(0.25, media=_BCX_BOTTLES, lead_time_days=5.0,)),
+
+    # --- Stewardship: Order Volume Reduction + 1-Bottle Protocol (unique keys!) ---
+    "BCx_1Aer_0Ana_Vol_0pt75": combine(bcx_bottles(1, 0), volume_x("BCx", 0.75)),
+    "BCx_1Aer_0Ana_Vol_0pt5":  combine(bcx_bottles(1, 0), volume_x("BCx", 0.5)),
+    "BCx_1Aer_0Ana_Vol_0pt25": combine(bcx_bottles(1, 0), volume_x("BCx", 0.25)),
 
     # ----- Staffing -----------
     "no_float":                   combine(staff_set("tech_float_accession", 0), staff_set("tech_float_newroutine", 0)),
