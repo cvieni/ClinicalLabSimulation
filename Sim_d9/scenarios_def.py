@@ -120,29 +120,29 @@ def sweep_volume_all(factors, media=True):
 SCENARIOS = {
     "baseline": _blank(),
 
+    # --- Volume Sweeps ---
+    **sweep_volume_all([1.25, 1.5, 2.0, 2.5, 3.0]),
+    **sweep_volume("BCx", [1.5, 2.0, 3.0, 5.0]),
+    "Urine_Vol_1pt5x": combine(volume_x("Urine_NonInvasive", 1.5), volume_x("Urine_Invasive", 1.5)),
+    "Urine_Vol_2pt0x": combine(volume_x("Urine_NonInvasive", 2.0), volume_x("Urine_Invasive", 2.0)),
+    "Stool_Vol_1pt5x": combine(volume_x("Stool_Ecoli", 1.5), volume_x("Stool_Campy", 1.5), volume_x("Stool_Vibrio", 1.5), volume_x("Stool_Yersinia", 1.5),),
+    "Stool_Vol_2pt0x": combine(volume_x("Stool_Ecoli", 2.0), volume_x("Stool_Campy", 2.0), volume_x("Stool_Vibrio", 2.0), volume_x("Stool_Yersinia", 2.0),),
+    "Stool_Vol_5pt0x": combine(volume_x("Stool_Ecoli", 5.0), volume_x("Stool_Campy", 5.0), volume_x("Stool_Vibrio", 5.0), volume_x("Stool_Yersinia", 5.0),),
+
+    # --- Shortages ---
+    "BCx_Bottle_Shortage_0pt5":     media_x(0.5, media=["Aerobe_Blood_culture_bottles", "Anerobe_Blood_culture_bottles"], lead_time_days=5.0,),
+    "BCx_Bottle_Shortage_0pt25":    media_x(0.25, media=["Aerobe_Blood_culture_bottles", "Anerobe_Blood_culture_bottles"], lead_time_days=5.0,),
+    "BloodAgar__Shortage_0pt5":     media_x(0.5, media="Blood_Agar", lead_time_days=5.0),
+    "BloodAgar__Shortage_0pt25":    media_x(0.25, media="Blood_Agar", lead_time_days=5.0),
+
+    # ----- Staffing -----------
+    "no_float":                   combine(staff_set("tech_float_accession", 0), staff_set("tech_float_newroutine", 0)),
+    "evening_routine_plus2":      staff_add("tech_routine", 2, shift="Evening"),
+    "Accessioning_tech_day_0pt5": staff_set("tech_accession", 6, shift="Day"),    
+    "Routine_day_0pt5":           staff_set("tech_routine", 2, shift="Day"),              
+
     # --- Sensitivity / Ablation scenarios ---
-    "no_float": combine(staff_set("tech_float_accession", 0), staff_set("tech_float_newroutine", 0)),
-    "evening_routine_plus1": staff_add("tech_routine", 1, shift="Day"),
     "stool_biochem_x2": param(stool_biochem_time_multiplier=2.0),
     "no_biochem": param(biochem_tests_enabled=0),
 
-    # --- Stress Tests (matching Fig3_StressTests.py) ---
-    "Volume_all_1pt5x": combine(volume_all(1.5), media_x(1.5)),
-    "Volume_all_2pt0x": combine(volume_all(2.0), media_x(2.0)),
-    "BCx_Vol_double": volume_x("BCx", 2.0),
-    "Urine_Vol_1pt5x": combine(volume_x("Urine_NonInvasive", 1.5), volume_x("Urine_Invasive", 1.5)),
-    "Stool_Vol_1pt5x": combine(
-        volume_x("Stool_Ecoli", 1.5),
-        volume_x("Stool_Campy", 1.5),
-        volume_x("Stool_Vibrio", 1.5),
-        volume_x("Stool_Yersinia", 1.5),
-    ),
-    "BCx_Bottle_Shortage": media_x(0.5, media="Blood_Agar", lead_time_days=5.0),  # adjust media name if BCx bottles are tracked separately
-    "BloodAgar__Shortage": media_x(0.5, media="Blood_Agar", lead_time_days=5.0),
-    "Accessioning_tech_day_0pt5": staff_set("tech_accession", 6, shift="Day"),     # baseline Day is 12
-    "Routine_day_0pt5": staff_set("tech_routine", 2, shift="Day"),                 # baseline Day is 5
-
-    # --- Sweeps (for breaking-point / headroom analysis) ---
-    **sweep_volume_all([1.25, 1.5, 2.0, 2.5]),
-    **sweep_volume("BCx", [1.25, 1.5, 2.0]),
 }

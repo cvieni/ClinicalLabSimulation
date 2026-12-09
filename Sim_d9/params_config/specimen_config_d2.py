@@ -205,7 +205,8 @@ SPECIMEN_TYPES = {
                     config_key="ttp_config",
                 ),
 
-
+        # Consume 1 blood culture bottle upon arrival to the lab -------
+        "arrival_media_req": {"Aerobe_Blood_culture_bottles": 1, "Anerobe_Blood_culture_bottles": 1,},
         "accession_time_config": get_accession_config("BloodCult"),
         "accession_touch_time_min": 0.25,  # 15 seconds
         "accession_touch_time_max": 1.0,  # 45 seconds
@@ -226,13 +227,14 @@ SPECIMEN_TYPES = {
         "media_req": {"Chocolate_Agar": 1, "Blood_Agar": 1, "MacConkey": 1, "CNA_Agar": 1},
         "daily_volume_mean": get_param("BodyFluid", "daily_volume_mean"),
         "ttp_config": loaded_data["BodyFluid"].get("ttp_config", {}),
+        "arrival_media_req": {"Aerobe_Blood_culture_bottles": 1,},
         "accession_time_config": get_accession_config("BodyFluid"),
         "accession_touch_time_min": 0.25,
         "accession_touch_time_max": 2.0,
         "cancel_rate_percent": loaded_data["BodyFluid"]["cancellation_metrics"]["lab_cancel_rate_pct"],
         "plating_time_range": (0.0, 0.0),
         "tech_review_range": (2.0, 4.0), 
-        "positivity_rate": 0.12,
+        "positivity_rate": 0.14,
         "hourly_arrival_weights": {
             "weekday": get_param("BodyFluid", "hourly_weights_weekday"),
             "weekend": get_param("BodyFluid", "hourly_weights_weekend"),          
@@ -249,7 +251,7 @@ SPECIMEN_TYPES = {
         "media_req": {"Blood_Agar": 1, "Chocolate_Agar": 1, "MacConkey": 1, "CNA_Agar": 1, "GN_Broth": 1},    
         "plating_time_range": (0.1, typical_max_plating_time),         
         "tech_review_range": (2.0, 4.0),  
-        "positivity_rate": 0.2,
+        "positivity_rate": 0.24,
         "initial_vol": 100,
         "daily_volume_mean": get_param("Bone", "daily_volume_mean"),
         "accession_time_config": get_accession_config("Bone"),
@@ -270,7 +272,7 @@ SPECIMEN_TYPES = {
         "accession_time_config": get_accession_config("Urine_Inv"),
         "accession_touch_time_min": 0.5,
         "accession_touch_time_max": 2.5,
-        "positivity_rate": 0.2,
+        "positivity_rate": 0.25,
         "cancel_rate_percent": loaded_data["Urine_Inv"]["cancellation_metrics"]["lab_cancel_rate_pct"],
         "plating_time_range": (0.1, typical_max_plating_time),
         "tech_review_range": (1.0, 3.0), 
@@ -285,7 +287,7 @@ SPECIMEN_TYPES = {
         "media_req": {"ChromeAgar": 1, "Blood_Agar": 1},
         "plating_time_range": (0.1, typical_max_plating_time),
         "tech_review_range": (1.0, 3.0), 
-        "positivity_rate": 0.4,
+        "positivity_rate": 0.5,
         "daily_volume_mean": get_param("Urine_NonInv", "daily_volume_mean"),
         "accession_time_config": get_accession_config("Urine_NonInv"),
         "accession_touch_time_min": 0.5,
@@ -349,7 +351,7 @@ SPECIMEN_TYPES = {
         "media_req": {"Blood_Agar": 1, "Chocolate_Agar": 1, "MacConkey": 1, "CNA_Agar": 1},
         "plating_time_range": (0.1, typical_max_plating_time),         
         "tech_review_range": (2.0, 5.0), 
-        "positivity_rate": 0.13,
+        "positivity_rate": 0.15,
         "initial_vol": 100,
         "daily_volume_mean": get_param("Wound_other", "daily_volume_mean"),
         "accession_time_config": get_accession_config("Wound_other"),

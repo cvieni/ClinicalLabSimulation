@@ -435,6 +435,13 @@ def _specimen_workflow(env, spec_id, spec_type, resources, inventory, tracker,
     # ---- 1. arrival & pre-analytical rejection --------------------------------------
     tracker.log_event(spec_id, spec_type, EV.ARRIVED, env.now)
 
+    # ---- 1b. consume blood culture bottles for Bcx and Body Fluids ---------------
+    arrival_media = spec_cfg.get("arrival_media_req")
+    if arrival_media:
+        bottles_allocated = yield from consume_media_inventory(env, inventory, tracker, spec_id, spec_type, arrival_media)
+        if not bottles_allocated:
+            tracker.log_event(spec_id, spec_type, EV.ABORTED, env.now)
+            return
 
     # ---- 1c. accessioning -----------------------------------------------------------
     # Per Specimen REJECTION RATE ----- 

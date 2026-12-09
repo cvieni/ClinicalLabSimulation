@@ -8,16 +8,16 @@
     "kind": "specimen_positivity"
   },
   {
-    "name": "positivity_rate.Tissue",
-    "spec_type": "Tissue",
-    "lo": 0.075,
-    "hi": 0.225,
+    "name": "positivity_rate.BodyFluid",
+    "spec_type": "BodyFluid",
+    "lo": 0.06,
+    "hi": 0.18,
     "is_int": false,
     "kind": "specimen_positivity"
   },
   {
-    "name": "positivity_rate.Tissue_FNA",
-    "spec_type": "Tissue_FNA",
+    "name": "positivity_rate.Tissue",
+    "spec_type": "Tissue",
     "lo": 0.075,
     "hi": 0.225,
     "is_int": false,
@@ -32,10 +32,10 @@
     "kind": "specimen_positivity"
   },
   {
-    "name": "positivity_rate.BodyFluid",
-    "spec_type": "BodyFluid",
-    "lo": 0.06,
-    "hi": 0.18,
+    "name": "positivity_rate.Tissue_FNA",
+    "spec_type": "Tissue_FNA",
+    "lo": 0.075,
+    "hi": 0.225,
     "is_int": false,
     "kind": "specimen_positivity"
   }

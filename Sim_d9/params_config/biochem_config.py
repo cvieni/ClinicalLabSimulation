@@ -49,3 +49,20 @@ BIOCHEM_PLAN = {
 
 # your config names this type "Stool_Ecoli" (older drafts: "Stool_EcoliRoutine"): same plan for both
 BIOCHEM_PLAN["Stool_Ecoli"] = BIOCHEM_PLAN["Stool_EcoliRoutine"]
+
+
+BASE_BIOCHEM_COST = 1.0  # base dollar cost per unit multiplier
+
+# made up estimates ----
+BIOCHEM_COSTS = {
+    "oxidase":       1.5 * BASE_BIOCHEM_COST,
+    "tsi":           2.5 * BASE_BIOCHEM_COST,
+    "indole":        1.5 * BASE_BIOCHEM_COST,
+    "catalase":      1.0 * BASE_BIOCHEM_COST,
+    "pbp":           12 * BASE_BIOCHEM_COST,   # PBP2a lateral flow strip
+    "latex":         8 * BASE_BIOCHEM_COST,   # E. coli latex agglutination
+    "biochem_panel": 6 * BASE_BIOCHEM_COST,   # oxidase + catalase + indole + urease bundle
+}
+
+MALDI_COST_PER_RUN = 3.00
+AST_COST_PER_RUN = 10.00

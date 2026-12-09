@@ -1,4 +1,0 @@
-param,level,overrides,folder
-baseline,base,{},results_experiments\sens\_baseline
-polymicrobial_Bcx_rate,lo,"{""polymicrobial_Bcx_rate"": 0.0945}",results_experiments\sens\polymicrobial_Bcx_rate__lo
-polymicrobial_Bcx_rate,hi,"{""polymicrobial_Bcx_rate"": 0.1155}",results_experiments\sens\polymicrobial_Bcx_rate__hi

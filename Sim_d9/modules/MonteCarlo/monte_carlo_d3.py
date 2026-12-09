@@ -125,9 +125,14 @@ def summarize_run_table(run_table: pd.DataFrame) -> pd.DataFrame:
     per type x shift): the table to line up against the observed LIS month."""
     rows = []
     for col in run_table.columns:
-        if col.startswith("tat_") and pd.api.types.is_numeric_dtype(run_table[col]):
+        # if col.startswith("tat_") and pd.api.types.is_numeric_dtype(run_table[col]):
+        #     rows.append({"metric": col, **_replication_stats(run_table[col].tolist())})
+        
+        # Add in appending for cost-------
+        if (col.startswith("tat_") or "cost" in col) and pd.api.types.is_numeric_dtype(run_table[col]):
             rows.append({"metric": col, **_replication_stats(run_table[col].tolist())})
     return pd.DataFrame(rows)
+
 
 
 # ==================================================================================

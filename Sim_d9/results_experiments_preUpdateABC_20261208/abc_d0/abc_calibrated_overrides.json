@@ -1,0 +1,10 @@
+{
+  "positive_specimen_rate": 0.1396,
+  "maldi_testing_percent": 0.771,
+  "read_min_incubation_primary_hours": 17.5299,
+  "Phoenix_test_percent": 0.4163,
+  "plate_read_hours_weekday": [
+    6.984,
+    14.984
+  ]
+}

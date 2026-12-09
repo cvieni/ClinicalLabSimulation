@@ -1,0 +1,25 @@
+{
+  "theta": {
+    "positivity_rate.Bone_Cx": 0.2921,
+    "positivity_rate.BodyFluid": 0.14,
+    "positivity_rate.Tissue": 0.1944,
+    "positivity_rate.Tissue_genital": 0.2027,
+    "positivity_rate.Tissue_FNA": 0.221
+  },
+  "overrides": {
+    "SPECIMEN_TYPES.Bone_Cx.positivity_rate": 0.2921,
+    "SPECIMEN_TYPES.BodyFluid.positivity_rate": 0.14,
+    "SPECIMEN_TYPES.Tissue.positivity_rate": 0.1944,
+    "SPECIMEN_TYPES.Tissue_genital.positivity_rate": 0.2027,
+    "SPECIMEN_TYPES.Tissue_FNA.positivity_rate": 0.221
+  },
+  "distance": 16.76473580668835,
+  "by_type": {
+    "Tissue": {
+      "sim_p50": 137.51,
+      "obs_p50": 196.1,
+      "sim_p95": 356.71,
+      "obs_p95": 344.14
+    }
+  }
+}

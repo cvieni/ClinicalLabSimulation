@@ -1,0 +1,6 @@
+parameter,prior_lo,prior_hi,posterior_median,ci_2_5,ci_97_5,min_distance_draw
+positivity_rate.Urine_NonInvasive,0.2,0.6,0.5527,0.2818,0.5937,0.5894
+positivity_rate.Wound,0.065,0.195,0.1547,0.0752,0.1923,0.1732
+positivity_rate.Resp_CystFibrosis,0.1,0.3,0.2023,0.1064,0.2849,0.1005
+positivity_rate.Urine_Invasive,0.1,0.3,0.2574,0.1029,0.2972,0.1881
+positivity_rate.Respiratory,0.1,0.3,0.2157,0.1387,0.2959,0.272

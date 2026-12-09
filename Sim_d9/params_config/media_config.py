@@ -80,7 +80,12 @@ base_media_config = {
     "TCBS":            {"cost": 1.0, "shelf_life": 90, "reorder_point": 50, "order_qty": 50,  "initial": 100},
     "MTM":             {"cost": 1.0, "shelf_life": 30, "reorder_point": 50,  "order_qty": 50,   "initial": 100},
     # "IMA":             {"cost": 1.0, "shelf_life": 20, "reorder_point": 10,   "order_qty": 10,    "initial": 15},
+
+    "Aerobe_Blood_culture_bottles": {"cost": 1.0, "shelf_life": 30, "reorder_point": 1500, "order_qty": 3000, "initial": 5000,},
+    "Anerobe_Blood_culture_bottles": {"cost": 1.0, "shelf_life": 30, "reorder_point": 500, "order_qty": 3000, "initial": 2500,},
+
 }
+
 
 
 _NO_ORDER_INFO = {"minimum_order_qnty": None, "plates_per_order": None, "order_frequency": None}

@@ -1,0 +1,6 @@
+parameter,prior_lo,prior_hi,posterior_median,ci_2_5,ci_97_5,min_distance_draw
+positivity_rate.Bone_Cx,0.1,0.3,0.2398,0.1256,0.291,0.2921
+positivity_rate.BodyFluid,0.06,0.18,0.1355,0.0609,0.1767,0.14
+positivity_rate.Tissue,0.075,0.225,0.1429,0.081,0.2135,0.1944
+positivity_rate.Tissue_genital,0.075,0.225,0.1401,0.0918,0.2158,0.2027
+positivity_rate.Tissue_FNA,0.075,0.225,0.1699,0.0807,0.2224,0.221

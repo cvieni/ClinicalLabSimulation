@@ -1,0 +1,25 @@
+{
+  "theta": {
+    "Phoenix_test_percent": 0.4553,
+    "maldi_testing_percent": 0.6122,
+    "positivity_rate.Urine_NonInvasive": 0.4994,
+    "positivity_rate.Wound": 0.0769,
+    "positivity_rate.BCx": 0.0625
+  },
+  "overrides": {
+    "Phoenix_test_percent": 0.4553,
+    "maldi_testing_percent": 0.6122,
+    "SPECIMEN_TYPES.Urine_NonInvasive.positivity_rate": 0.4994,
+    "SPECIMEN_TYPES.Wound.positivity_rate": 0.0769,
+    "SPECIMEN_TYPES.BCx.positivity_rate": 0.0625
+  },
+  "distance": 9.96819886985183,
+  "by_type": {
+    "Wound": {
+      "sim_p50": 110.08,
+      "obs_p50": 109.78,
+      "sim_p95": 346.64,
+      "obs_p95": 289.67
+    }
+  }
+}

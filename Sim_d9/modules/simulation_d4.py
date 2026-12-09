@@ -19,6 +19,10 @@ from params_config.config_d2 import Instrument_resources
 from params_config.media_config import MEDIA_CONFIG
 from params_config.specimen_config_d2 import SPECIMEN_TYPES
 from params_config.staffing_config import SHIFT_STAFFING_PROFILE
+from params_config.staffing_config import SHIFT_STAFFING_PROFILE, STAFFING_COSTS_PROFILE
+from params_config.biochem_config import BIOCHEM_COSTS, MALDI_COST_PER_RUN , AST_COST_PER_RUN
+
+
 from modules.scenario_staffing import apply_staffing_changes
 from modules.scenario_media import apply_media_scenario, media_lead_time_days
 from modules.scenario_volume import apply_instrument_changes
@@ -355,9 +359,11 @@ def _run_simulation_impl(sim_days, seed, instrument_resources, shift_staffing_pr
 
     total_specimens = df_raw["Specimen_ID"].nunique() if not df_raw.empty and "Specimen_ID" in df_raw.columns else 0
     stochastic_stats = extract_run_stochastic_metrics(df_raw, total_specimens)
+    
     from modules.isolates import audit_ledger, export_ledger          # per-isolate audit: duplicate tests must be 0
     if isinstance(stochastic_stats, dict):
         stochastic_stats.update(audit_ledger(env))
+
     if getattr(p, 'export_isolate_ledger', False):
         export_ledger(env, Path('results_experiments') / f'isolate_ledger_proc_{os.getpid()}_seed{seed}.csv')
 
@@ -369,13 +375,93 @@ def _run_simulation_impl(sim_days, seed, instrument_resources, shift_staffing_pr
     if {'Specimen_ID', 'Type'} <= set(df_pivot.columns):        # isolates per specimen (0 = culture-negative / never worked up)
         _n_iso = {k: s.n for k, s in getattr(env, 'isolate_sets', {}).items()}
         df_pivot['N_Isolates'] = [_n_iso.get((t, i), 0) for t, i in zip(df_pivot['Type'], df_pivot['Specimen_ID'])]
+
+    # Added code to record the approximate costs per hour in the final dataframe -------------------
     if isinstance(stochastic_stats, dict):
         stochastic_stats.update(window_diag)
         stochastic_stats["ttp_source"] = dict(p.TTP_SOURCE)
+
+        # 1. Media Cost (plates + blood culture bottles)
+        media_cost_total = sum(
+            float(qty) * float(inventory.media_cfg.get(m, {}).get("cost", 0.0))
+            for m, qty in media_usage.items()
+        )
+
+        # 2. Scheduled Labor Cost (using STAFFING_COSTS_PROFILE from staffing_config.py)
+        staff_cost_total = 0.0
+        for day_idx in range(int(sim_days)):
+            day_of_week = (int(p.sim_start_weekday) + day_idx) % 7
+            day_type = "Weekend" if day_of_week >= 5 else "Weekday"
+            for shift_cfg in shift_staffing_profile.get(day_type, {}).values():
+                start_h, end_h = shift_cfg["hours"]
+                shift_hours = (end_h - start_h) if end_h > start_h else (24.0 - start_h + end_h)
+                shift_scale = shift_hours / 8.0  # STAFFING_COSTS_PROFILE is per 8-hr shift
+                for bench, per_shift_cost in STAFFING_COSTS_PROFILE.items():
+                    staff_cost_total += float(shift_cfg.get(bench, 0)) * float(per_shift_cost) * shift_scale
+
+        # 3. Biochemical Bench Test Cost (BIOCHEM_COSTS already includes BASE_BIOCHEM_COST)
+        biochem_cost_total = 0.0
+        if not df_raw.empty and "Stage" in df_raw.columns:
+            stages_lower = df_raw["Stage"].astype(str).str.lower()
+            is_test_event = stages_lower.str.contains("start|run|screen") & ~stages_lower.str.contains("done|complete")
+            test_stages = stages_lower[is_test_event]
+            for test_name, unit_cost in BIOCHEM_COSTS.items():
+                n_tests = int(test_stages.str.contains(test_name.lower(), regex=False).sum())
+                biochem_cost_total += n_tests * float(unit_cost)
+
+        # 4. MALDI & Phoenix AST Costs (counted per isolate tested from env.isolate_sets)
+        n_maldi_runs = 0
+        n_ast_runs = 0
+        isolate_sets = getattr(env, "isolate_sets", {})
+        if isolate_sets:
+            for iso_set in isolate_sets.values():
+                for iso in getattr(iso_set, "isolates", []):
+                    done_attr = getattr(iso, "done", None)
+                    if callable(done_attr):
+                        if done_attr("maldi"):
+                            n_maldi_runs += 1
+                        if done_attr("ast"):
+                            n_ast_runs += 1
+                    elif isinstance(done_attr, (set, list, tuple)):
+                        if "maldi" in done_attr:
+                            n_maldi_runs += 1
+                        if "ast" in done_attr:
+                            n_ast_runs += 1
+        elif not df_raw.empty and "Stage" in df_raw.columns:
+            stages_lower = df_raw["Stage"].astype(str).str.lower()
+            is_start = stages_lower.str.contains("start|run") & ~stages_lower.str.contains("done|complete")
+            n_maldi_runs = int((is_start & stages_lower.str.contains("maldi")).sum())
+            n_ast_runs = int((is_start & stages_lower.str.contains("phoenix|ast")).sum())
+
+
+        maldi_cost_total = n_maldi_runs * float(MALDI_COST_PER_RUN)
+        ast_cost_total = n_ast_runs * float(AST_COST_PER_RUN)
+
+        # Totals & Normalized Rates
+        total_cost = media_cost_total + staff_cost_total + biochem_cost_total + maldi_cost_total + ast_cost_total
+        n_comp = max(1, int(window_diag.get("n_in_window", 0)) - int(window_diag.get("n_incomplete_in_window", 0)))
+        window_days = max(1e-6, (window_diag["window_end_min"] - window_diag["window_start_min"]) / 1440.0)
+
+        stochastic_stats["media_cost_total"] = media_cost_total
+        stochastic_stats["staff_cost_total"] = staff_cost_total
+        stochastic_stats["biochem_cost_total"] = biochem_cost_total
+        stochastic_stats["maldi_cost_total"] = maldi_cost_total
+        stochastic_stats["ast_cost_total"] = ast_cost_total
+        stochastic_stats["total_cost"] = total_cost
+
+        stochastic_stats["media_cost_per_day"] = media_cost_total / float(sim_days)
+        stochastic_stats["staff_cost_per_day"] = staff_cost_total / float(sim_days)
+        stochastic_stats["biochem_cost_per_day"] = biochem_cost_total / float(sim_days)
+        stochastic_stats["maldi_cost_per_day"] = maldi_cost_total / float(sim_days)
+        stochastic_stats["ast_cost_per_day"] = ast_cost_total / float(sim_days)
+        stochastic_stats["total_cost_per_day"] = total_cost / float(sim_days)
+        stochastic_stats["approx_cost_per_specimen"] = (total_cost / float(sim_days)) / (n_comp / window_days)
+
+
     if window_diag["n_incomplete_in_window"] > 0:
         warnings.warn(f"{window_diag['n_incomplete_in_window']} in-window specimens never completed "
                       f"(right-censored). Increase cooldown_days or sim_days.")
-
+        
     try:
         # df_ai_features = export_ai_training_dataset(df_raw, df_state, tracker)
 

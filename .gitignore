@@ -20,6 +20,7 @@ Sim_d8/
 
 # Ignore output & data directories inside Sim_d5 (or anywhere in project)
 .git/objects/
+
 **/__pycache__/
 **/.vscode/
 **/cache/
