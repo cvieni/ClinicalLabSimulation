@@ -53,10 +53,22 @@ SHIFT_STAFFING_PROFILE = {
     }
 }
 
+# Length of shift in HOURS ----
 Length_of_shift = 8
-Technologist_cost = 10
-Technician_cost = 15
-Supervisor_cost = 20
+
+# Cost per hour 
+# (minimum wage in Utah == $7.25 as of 12/9/26)
+# Technologist_cost = 10
+minimum_wage = 7.25
+
+# Multipliers of staffing vs. minimum wage:
+Technologist_multiplier = 1.2
+Technician_multiplier = 2.07 # (assume ~15 an hour?)
+Supervisor_multiplier = 2.75 #(assume 20 an hour?)
+
+Technologist_cost = minimum_wage * Technologist_multiplier
+Technician_cost = minimum_wage * Technician_multiplier
+Supervisor_cost = minimum_wage * Supervisor_multiplier
 
 STAFFING_COSTS_PROFILE = {
     # Low Cost - Technologist ($10/hr * 8 hr shift = $80/shift)
