@@ -519,6 +519,8 @@ def main():
     ap.add_argument("--util-filter", type=str, default="tech", help="regex selecting resources for the utilization plot")
     ap.add_argument("--plots-only", action="store_true", help="re-plot an existing --out directory")
     ap.add_argument("--save-stages", action="store_true", help="save full per-event df_pivot logs as replications/stages_###.csv.gz")
+    # ap.add_argument("--save-stages", action=argparse.BooleanOptionalAction, default=True, help="save full per-event df_pivot logs as replications/stages_###.csv.gz")
+
 
     a = ap.parse_args()
 

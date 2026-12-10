@@ -39,28 +39,29 @@ A medium with `reorder_point = None` has no shortage trigger (standing only); `o
 # =================================
 
 # ---- Where the numbers come from ------------------------------------------------------------
-# PRICE_SOURCES = {
-#     "medex":   {"company": "Medex Supply (Hardy Diagnostics G35)",
-#                 "url": "https://medexsupply.com/macconkey-agar-petri-dish-15x100mm-10-pk"},
-#     "cenmed":  {"company": "Cenmed (Hardy Diagnostics G35 PK10)",
-#                 "url": "https://cenmed.com/macconkey-agar-15x100mm-plate-c08-0439-636"},
-#     "fisher_ca": {"company": "Fisher Scientific Canada (Hardy Diagnostics A10)",
-#                   "url": "https://www.fishersci.ca/shop/products/blood-agar-plate/p-200005334"},
-#     "teknova": {"company": "Teknova B0142 (research/environmental grade, upper bound)",
-#                 "url": "https://teknova.com/content/teknova/us/en/products/product-page.html/b0142.html"},
-#     "hardy":   {"company": "Hardy Diagnostics (catalog target; price not public)",
-#                 "url": "https://www.hardydiagnostics.com"},
-#     "tiger":    {"company": "Tiger Medical (BD BACTEC plastic vials 442027, 50/pk; list $403.12, listed price $303.09)",
-#                 "url": "https://tigermedical.com/products/bactec-medium-culture-bd442027-oo"},
-#     "none":    {"company": "No source found", "url": None},
-# }
+PRICE_SOURCES = {
+    "medex":   {"company": "Medex Supply (Hardy Diagnostics G35)",
+                "url": "https://medexsupply.com/macconkey-agar-petri-dish-15x100mm-10-pk"},
+    "cenmed":  {"company": "Cenmed (Hardy Diagnostics G35 PK10)",
+                "url": "https://cenmed.com/macconkey-agar-15x100mm-plate-c08-0439-636"},
+    "fisher_ca": {"company": "Fisher Scientific Canada (Hardy Diagnostics A10)",
+                  "url": "https://www.fishersci.ca/shop/products/blood-agar-plate/p-200005334"},
+    "teknova": {"company": "Teknova B0142 (research/environmental grade, upper bound)",
+                "url": "https://teknova.com/content/teknova/us/en/products/product-page.html/b0142.html"},
+    "hardy":   {"company": "Hardy Diagnostics (catalog target; price not public)",
+                "url": "https://www.hardydiagnostics.com"},
+    "tiger":    {"company": "Tiger Medical (BD BACTEC plastic vials 442027, 50/pk; list $403.12, listed price $303.09)",
+                "url": "https://tigermedical.com/products/bactec-medium-culture-bd442027-oo"},
+    "none":    {"company": "No source found", "url": None},
+}
 
 ESTIMATE_ANCHOR_PER_PLATE = 23.71 / 10   # Blood agar: Hardy A10, $23.71 per 10
 
 
 # ---- Raw inputs: pack_size + pack_price (None = no public price found) -----------------------
 _RAW_PRICING = {
-    "Blood_Agar":     {"pack_size": 10, "pack_price": 23.71, "source": "fisher_ca", "note": "Hardy A10; page is .ca, currency not shown"},
+    # "Blood_Agar":     {"pack_size": 10, "pack_price": 23.71, "source": "fisher_ca", "note": "Hardy A10; page is .ca, currency not shown"}, # 23.71 canadian dollars ~16.58 USD (12/9/26) 
+    "Blood_Agar":     {"pack_size": 10, "pack_price": 16.58, "source": "fisher_ca", "note": "Hardy A10; page is .ca, currency not shown"}, # 23.71 canadian dollars ~16.58 USD (12/9/26) 
     "MacConkey":      {"pack_size": 10, "pack_price": 15.95, "source": "medex",     "note": "Hardy G35; Cenmed lists 24.48"},
     "Chocolate_Agar": {"pack_size": 10, "pack_price": None,  "source": "hardy",     "note": "Hardy E14, price hidden"},
     "CNA_Agar":       {"pack_size": 10, "pack_price": None,  "source": "hardy",     "note": "Columbia CNA w/ 5% SB"},
@@ -96,7 +97,7 @@ def _build_media_pricing() -> dict:
         if raw["pack_price"] is not None:
             per_plate, basis = raw["pack_price"] / raw["pack_size"], "catalog"
         else:
-            per_plate, basis = ESTIMATE_ANCHOR_PER_PLATE * ESTIMATE_MULTIPLIER[media], "estimate"
+            per_plate, basis = ESTIMATE_ANCHOR_PER_PLATE * FALLBACK_COST_MULTIPLIERS[media], "estimate"
         src = PRICE_SOURCES[raw["source"]]
         table[media] = {
             "price_per_100":   round(per_plate * 100, 2),
@@ -126,15 +127,16 @@ def _cost(media: str) -> float:
 #     "TCBS":           {"minimum_order_qnty": 4,  "plates_per_order": 7,  "order_frequency": None},
 # }
 
+
 real_world_media_orders = {
-    "Blood_Agar":     {"minimum_order_qnty": 80, "plates_per_order": 10, "order_frequency": 7},
-    "MacConkey":      {"minimum_order_qnty": 50, "plates_per_order": 10, "order_frequency": 7},
-    "CNA_Agar":       {"minimum_order_qnty": 50, "plates_per_order": 10, "order_frequency": 30},
-    "Chocolate_Agar": {"minimum_order_qnty": 32, "plates_per_order": 10, "order_frequency": 30},
-    "ThayerMartin":   {"minimum_order_qnty": 6,  "plates_per_order": 10, "order_frequency": None},
-    "ChromeAgar":     {"minimum_order_qnty": 30, "plates_per_order": 10, "order_frequency": None},
-    "GN_Broth":       {"minimum_order_qnty": 20, "plates_per_order": 10, "order_frequency": None},
-    "CT-SMAC":        {"minimum_order_qnty": 74, "plates_per_order": 10, "order_frequency": None},
+    "Blood_Agar":     {"minimum_order_qnty": 920, "plates_per_order": 10, "order_frequency": 7},
+    "MacConkey":      {"minimum_order_qnty": 165, "plates_per_order": 10, "order_frequency": 7},
+    "CNA_Agar":       {"minimum_order_qnty": 160, "plates_per_order": 10, "order_frequency": 30},
+    "Chocolate_Agar": {"minimum_order_qnty": 120, "plates_per_order": 10, "order_frequency": 30},
+    "ThayerMartin":   {"minimum_order_qnty": 6,   "plates_per_order": 10, "order_frequency": None},
+    "ChromeAgar":     {"minimum_order_qnty": 100, "plates_per_order": 10, "order_frequency": None},
+    "GN_Broth":       {"minimum_order_qnty": 30, "plates_per_order": 10, "order_frequency": None},
+    "CT-SMAC":        {"minimum_order_qnty": 600, "plates_per_order": 10, "order_frequency": None},
     "TCBS":           {"minimum_order_qnty": 4,  "plates_per_order": 10, "order_frequency": None},
 }
 
