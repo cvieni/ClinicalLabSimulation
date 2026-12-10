@@ -1,4 +1,0 @@
-{
-  "scenario_volume_json": "{\"global\": 2.0, \"multipliers\": {}, \"add_per_day\": {}}",
-  "scenario_media_json": "{\"global\": 2.0, \"per_media\": {}}"
-}

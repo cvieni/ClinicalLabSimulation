@@ -1,0 +1,25 @@
+{
+  "theta": {
+    "positivity_rate.Urine_NonInvasive": 0.5894,
+    "positivity_rate.Wound": 0.1732,
+    "positivity_rate.Resp_CystFibrosis": 0.1005,
+    "positivity_rate.Urine_Invasive": 0.1881,
+    "positivity_rate.Respiratory": 0.272
+  },
+  "overrides": {
+    "SPECIMEN_TYPES.Urine_NonInvasive.positivity_rate": 0.5894,
+    "SPECIMEN_TYPES.Wound.positivity_rate": 0.1732,
+    "SPECIMEN_TYPES.Resp_CystFibrosis.positivity_rate": 0.1005,
+    "SPECIMEN_TYPES.Urine_Invasive.positivity_rate": 0.1881,
+    "SPECIMEN_TYPES.Respiratory.positivity_rate": 0.272
+  },
+  "distance": 10.116766654403829,
+  "by_type": {
+    "Wound": {
+      "sim_p50": 109.75,
+      "obs_p50": 109.78,
+      "sim_p95": 348.17,
+      "obs_p95": 289.67
+    }
+  }
+}

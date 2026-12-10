@@ -215,6 +215,8 @@ def _sample_repeat_workup_profile(spec_cfg, rng, num_organisms):
 def _colony_factor(n_organisms):
     return 1.0 + (n_organisms - 1) * p.colony_workup_time_factor
 
+def _resolve_tech(resources, tech_or_fn):
+    return tech_or_fn() if callable(tech_or_fn) else resources[tech_or_fn]
 
 def _perform_repeat_workup_batch(env, spec_id, spec_type, spec_cfg, rng, resources, inventory, tracker,
                                  spec_priority, tech_key, n_organisms):
@@ -227,8 +229,7 @@ def _perform_repeat_workup_batch(env, spec_id, spec_type, spec_cfg, rng, resourc
     if not media_allocated:
         return False
 
-    tech_resource = resources[tech_key]
-    with req_resource(tech_resource, spec_priority) as req:
+    with req_resource(_resolve_tech(resources, tech_key), DAY2_WORKUP_PRIORITY) as req:
         yield req
         tracker.log_event(spec_id, spec_type, EV.repeat_workup(n_organisms), env.now)
         yield env.timeout(rng.py.uniform(p.min_subculture_time, p.max_subculture_time) * _colony_factor(n_organisms))
@@ -238,12 +239,11 @@ def _perform_repeat_workup_batch(env, spec_id, spec_type, spec_cfg, rng, resourc
         tracker.log_event(spec_id, spec_type, EV.REPEAT_WORKUP_INCUBATION, env.now)
         yield env.timeout(_sample_incubation_minutes(env, spec_cfg, rng, "repeat"))
 
-    # Previously missing: the tech has to read the subculture plate, which consumes tech time.
-    with req_resource(tech_resource, spec_priority) as req:
+    with req_resource(_resolve_tech(resources, tech_key), DAY2_WORKUP_PRIORITY) as req:
         yield req
         tracker.log_event(spec_id, spec_type, EV.REPEAT_WORKUP_READ, env.now)
         yield env.timeout(rng.py.uniform(p.min_repeat_read_time, p.max_repeat_read_time) * _colony_factor(n_organisms))
-
+        
     return True
 
 
@@ -257,7 +257,7 @@ def _run_workup_rounds(env, spec_id, spec_type, spec_cfg, rng, resources, invent
                 break
         if with_biochem:
             tech = get_least_busy_tech(resources, "tech_routine", "tech_new")
-            with req_resource(tech, spec_priority) as req:
+            with req_resource(tech, DAY2_WORKUP_PRIORITY) as req:
                 yield req
                 tracker.log_event(spec_id, spec_type, EV.RAPID_BIOCHEM_SCREEN, env.now)
                 yield env.timeout(rng.py.uniform(p.min_biochem_screen_time, p.max_biochem_screen_time) * batch_size
@@ -328,6 +328,25 @@ def _handle_blood_culture_path(env, spec_id, spec_type, spec_cfg, rng, resources
         tracker.log_event(spec_id, spec_type, EV.BLOOD_PLATE_INCUBATION, env.now)
         yield env.timeout(_sample_incubation_minutes(env, spec_cfg, rng, "blood"))
     return True
+
+DAY2_BIOCHEM_MALDI_PRIORITY = 40 # -> so that an idle test does biochem work first before plating (# Biochem tests & MALDI run ahead of Day-2+ subculture/plate workups)
+DAY2_WORKUP_PRIORITY = 50  # All Day-2+ positive workups and repeat subcultures share equal priority
+
+def _get_workup_tech(resources, spec_type, is_blood_culture, is_body_fluid, is_urine_culture, is_stool_culture):
+    """Route positive subcultures/reviews to each specimen's home bench.
+    - Blood / BodyFluid -> tech_blood
+    - Urine             -> tech_urine
+    - Stool             -> tech_stool
+    - Routine           -> tech_routine, with idle tech_new helping out
+    """
+    # is_body_fluid (body fluids should go to routines bench)
+    if is_blood_culture:
+        return resources["tech_blood"]
+    if is_urine_culture:
+        return resources["tech_urine"]
+    if is_stool_culture:
+        return resources["tech_stool"]
+    return get_least_busy_tech(resources, "tech_routine", "tech_new")
 
 
 def _handle_direct_plating_path(env, spec_id, spec_type, spec_cfg, rng, resources, inventory, tracker,
@@ -547,19 +566,42 @@ def _specimen_workflow(env, spec_id, spec_type, resources, inventory, tracker,
         tracker.log_event(spec_id, spec_type, EV.MIXED_FLORA, env.now)
 
     needs_workup, batch_size = _sample_repeat_workup_profile(spec_cfg, rng, num_colonies)
-    _tkey = 'tech_blood' if is_blood_culture else 'tech_routine'
+    # _tkey = 'tech_blood' if is_blood_culture else 'tech_routine'
+
+    # Modified above code 12/10/26 ---->
+    # _tkey = 'tech_blood' if is_blood_culture else 'tech_routine'
+    spec_priority = DAY2_WORKUP_PRIORITY
+    is_urine_culture = flags["is_urine_culture"]
+    is_stool_culture = flags["is_stool_culture"]
     _deferred_state = {'closed': False}
 
+    def _workup_tech_selector():
+        return _get_workup_tech(resources, spec_type, is_blood_culture, is_body_fluid,
+                                is_urine_culture, is_stool_culture)
+
+    def _workup_bench_key():
+        if is_blood_culture:
+            return "tech_blood"
+        if is_urine_culture:
+            return "tech_urine"
+        if is_stool_culture:
+            return "tech_stool"
+        if resources["tech_new"].count < resources["tech_new"].capacity:
+            return "tech_new"
+        return "tech_routine"
+
     def _after_first_subculture():
-        # the isolate's next plate has now had one incubation and was read by _tkey: that tech runs the deferred tests
         isolates.start_plate(1); isolates.sub_no = 2
-        ok2, pr = yield from run_biochem_jobs(env, spec_id, spec_type, spec_cfg, resources, tracker, spec_priority,
-                                              'presumptive', isolates, bench_later, bench_key=_tkey)
+        ok2, pr = yield from run_biochem_jobs(env, spec_id, spec_type, spec_cfg, resources, tracker,
+                                              DAY2_BIOCHEM_MALDI_PRIORITY, 'presumptive', isolates,
+                                              bench_later, bench_key=_workup_bench_key())
         parallel_bench.extend(pr)
         _deferred_state['closed'] = not ok2
-    if not needs_workup and bench_later:      # a deferred test needs a subculture: set one up for the isolates it covers
-        ok = yield from _perform_repeat_workup_batch(env, spec_id, spec_type, spec_cfg, rng, resources, inventory, tracker,
-                                                    spec_priority, _tkey, max(1, min(num_colonies, len(isolates.isolates))))
+
+    if not needs_workup and bench_later:
+        ok = yield from _perform_repeat_workup_batch(
+            env, spec_id, spec_type, spec_cfg, rng, resources, inventory, tracker,
+            DAY2_WORKUP_PRIORITY, _workup_tech_selector, max(1, min(num_colonies, len(isolates.isolates))))
         if not ok:
             tracker.log_event(spec_id, spec_type, EV.ABORTED, env.now); return
         yield from _after_first_subculture()
@@ -567,8 +609,8 @@ def _specimen_workflow(env, spec_id, spec_type, resources, inventory, tracker,
         tracker.log_event(spec_id, spec_type, EV.POSITIVE_NO_WORKUP, env.now)
     else:
         ok = yield from _run_workup_rounds(
-            env, spec_id, spec_type, spec_cfg, rng, resources, inventory, tracker, spec_priority,
-            tech_key="tech_blood" if is_blood_culture else "tech_routine",
+            env, spec_id, spec_type, spec_cfg, rng, resources, inventory, tracker, DAY2_WORKUP_PRIORITY,
+            tech_key=_workup_tech_selector,
             batch_size=batch_size,
             max_rounds=p.max_subculture_limit_blood if is_blood_culture else p.max_subculture_limit_other,
             with_biochem=not is_blood_culture,
@@ -595,6 +637,7 @@ def _specimen_workflow(env, spec_id, spec_type, resources, inventory, tracker,
     maldi_rate = rate_for(isolates, spec_cfg, _rate(spec_cfg, "maldi_testing_percent"), "multi_isolate_maldi_rate")
     maldi_set = isolates.select("maldi", maldi_rate, limit=p.max_isolates_identified)   # each isolate: at most ONE MALDI
     n_identified = len(maldi_set)
+
     if n_identified > 0:
         # NOTE: process_maldi_testing has no isolate-count argument, so it runs once per specimen.
         # Add an n_isolates parameter there if prep/run time should scale with n_identified.
@@ -602,18 +645,20 @@ def _specimen_workflow(env, spec_id, spec_type, resources, inventory, tracker,
         
         # NOTE: Pass n_identified to scale MALDI prep and run times
         yield from process_maldi_testing(
-            env, spec_id, spec_type, resources, tracker, spec_priority, n_isolates = n_identified
+            env, spec_id, spec_type, resources, tracker, DAY2_BIOCHEM_MALDI_PRIORITY, n_isolates = n_identified
         )
+        
 
 
     if n_identified > 0:      # post-ID bench tests (PBP2a lateral flow, E. coli latex) before AST
-        yield from process_biochem_phase(env, spec_id, spec_type, spec_cfg, resources, tracker, spec_priority,
+        yield from process_biochem_phase(env, spec_id, spec_type, spec_cfg, resources, tracker, 
+                                         DAY2_BIOCHEM_MALDI_PRIORITY, # all day 2+ isolates have equal priority
                                          "post_id", isolates)
 
     phoenix_rate = rate_for(isolates, spec_cfg, _rate(spec_cfg, "Phoenix_test_percent"), "multi_isolate_ast_rate")
     n_ast = len(isolates.select("ast", phoenix_rate, among=maldi_set))                # only identified isolates, at most ONE AST each
     if n_ast > 0:
-        yield from process_phoenix_testing(env, spec_id, spec_type, resources, tracker, spec_priority, n_ast)
+        yield from process_phoenix_testing(env, spec_id, spec_type, resources, tracker, DAY2_BIOCHEM_MALDI_PRIORITY, n_ast)
 
     yield from join_parallel(env, parallel_bench)        # TSI etc. must be read before the final report
 

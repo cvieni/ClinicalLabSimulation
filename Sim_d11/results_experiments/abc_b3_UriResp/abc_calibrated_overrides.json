@@ -1,0 +1,7 @@
+{
+  "SPECIMEN_TYPES.Urine_NonInvasive.positivity_rate": 0.5527,
+  "SPECIMEN_TYPES.Wound.positivity_rate": 0.1547,
+  "SPECIMEN_TYPES.Resp_CystFibrosis.positivity_rate": 0.2023,
+  "SPECIMEN_TYPES.Urine_Invasive.positivity_rate": 0.2574,
+  "SPECIMEN_TYPES.Respiratory.positivity_rate": 0.2157
+}

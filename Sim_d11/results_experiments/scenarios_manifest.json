@@ -1,0 +1,17 @@
+{
+  "baseline": {
+    "folder": "results_experiments\\scn_baseline",
+    "overrides": {},
+    "staffing": [],
+    "volume": {
+      "global": 1.0,
+      "multipliers": {},
+      "add_per_day": {}
+    },
+    "instruments": {},
+    "media": {
+      "global": 1.0,
+      "per_media": {}
+    }
+  }
+}
