@@ -64,6 +64,14 @@ def _tuned(env, spec_cfg, key):
     v = resolve_specimen_tuning_value(spec_cfg, key, sim_minutes=env.now)
     return float(getattr(p, key) if v is None else v)
 
+# Computing Per-Day Conditional Positivity (_cond_pos_probs, lines 66–81)
+#   Because a plate can only be tested on Day 2 if it survived Day 1 as negative,
+#  the code converts your marginal read_weights (e.g., [0.60, 0.25, 0.15] for Bone_Cx with positivity_rate = 0.24) 
+# into conditional probabilities $p_k = P(\text{positive at read } k \mid \text{negative through read } k-1)$:
+# Read 1 (24 h): $0.24 \times 0.60 = 14.4\%$ of all arrivals flag positive.Read 2 (48 h): $0.24 \times 0.25 = 6.0\%$ of all arrivals
+#  flag positive ($6.0\% / 85.6\% \approx 7.01\%$ of surviving plates).Read 3 (72 h): $0.24 \times 0.15 = 3.6\%$ of all arrivals
+#  flag positive ($3.6\% / 79.6\% \approx 4.52\%$ of surviving plates).Reads 4 & 5 (96 h, 120 h):
+#  Since read_weights only has 3 entries, cond_probs has length 3 (len(cond_probs) == 3). (Note: see the small edge case on Reads 4 & 5 below!)
 def _cond_pos_probs(spec_cfg):
     """Return conditional positivity probabilities [p_1, p_2, ...] across scheduled plate reads
     such that overall P(ever positive) == spec_cfg['positivity_rate']."""
@@ -531,7 +539,7 @@ def _specimen_workflow(env, spec_id, spec_type, resources, inventory, tracker,
     # ---- 4. tech review (after first incubation) ------------------------------------
     tech_resource = get_tech_bench(spec_type, resources)
 
-was_reincubated = False
+    was_reincubated = False
     positive_specimen = False
     n_reads_done = 0
 
@@ -621,44 +629,6 @@ was_reincubated = False
     if not positive_specimen:
         tracker.log_event(spec_id, spec_type, EV.NO_SIGNIFICANT_GROWTH, env.now)
         yield from _finish(env, spec_id, spec_type, spec_cfg, rng, resources, tracker, spec_priority)
-        return
-
-
-    with req_resource(tech_resource, spec_priority) as req:
-        yield req
-        note_processor(env, spec_id, spec_type, req, tech_resource)      # remember who read this plate: the same tech runs its bench tests
-        tracker.log_event(spec_id, spec_type, EV.TECH_REVIEW, env.now)
-        override_range = resolve_time_range_override(
-            spec_cfg, "tech_review_range", sim_minutes=env.now,
-            default_range=spec_cfg.get("tech_review_range") or (p.min_tech_review_sub, p.max_tech_review_sub))
-        min_time, max_time = override_range if override_range is not None else (p.min_tech_review_sub, p.max_tech_review_sub)
-        yield env.timeout(rng.py.uniform(min_time, max_time))
-
-    # 4B. stochastic re-incubation
-    was_reincubated = rng.py.random() < p.reincubation_percent
-    if was_reincubated:
-        with resources["incubator"].request() as reinc_req:
-            yield reinc_req
-            tracker.log_event(spec_id, spec_type, EV.EXTENDED_REINCUBATION, env.now)
-            yield env.timeout(rng.py.uniform(p.min_reincubate_time * 60, p.max_reincubate_time * 60))
-
-    # ---- 6a. day-2 outcome + repeat workup ------------------------------------------
-    if is_blood_culture:
-        with req_resource(resources["tech_blood"], spec_priority) as req:
-            yield req
-            tracker.log_event(spec_id, spec_type, EV.EVALUATE_BLOOD_SUBCULTURE, env.now)
-            yield env.timeout(rng.py.uniform(p.min_subcultEval_time, p.max_subcultEval_time))
-
-    # Bottle-based specimens were already gated by Bactec positivity: do NOT roll again.
-    if is_blood_culture or is_body_fluid:
-        positive_specimen = True
-    else:
-        pos_rate = spec_cfg.get("positivity_rate")
-        positive_specimen = rng.py.random() < pos_rate
-
-    if not positive_specimen:
-        tracker.log_event(spec_id, spec_type, EV.NO_SIGNIFICANT_GROWTH, env.now)
-        yield from _finish(env, spec_id, spec_type, spec_cfg, rng, resources, tracker, spec_priority)   # negatives count toward TAT
         return
 
     isolates = get_isolates(env, spec_id, spec_type,

@@ -59,15 +59,16 @@ if json_dir is None:
 # Map of variable name / label -> JSON filename
 configs_to_load = {
     # Automated Reader speciments ------
-    "BloodCult": f"BCx_{json_year}_calibrated_params.json",
-    "BodyFluid": f"BodyFluid_{json_year}_calibrated_params.json",
+    "BloodCult": f"BCx_Filtered_{json_year}_calibrated_params.json",
+    "BodyFluid": f"BodyFluid_Filtered_{json_year}_calibrated_params.json",
 
     # Manual Plating specimens ------------
-    "Bone": f"Bone_{json_year}_calibrated_params.json",
+    "Bone": f"Bone_Filtered_{json_year}_calibrated_params.json",
     "Urine_Inv": f"InvUrine_{json_year}_calibrated_params.json",
     "Urine_NonInv": f"NonInv_Urine_{json_year}_calibrated_params.json",
-    "Resp_NonCF": f"Respiratory_NonCF_{json_year}_calibrated_params.json",
-    "Resp_CF": f"Respiratory_CF_{json_year}_calibrated_params.json",
+
+    "Resp_NonCF": f"RespNonCF_Filtered_{json_year}_calibrated_params.json",
+    "Resp_CF": f"RespCF_Filtered_{json_year}_calibrated_params.json",
     # "Stool": f"Stool_{json_year}_calibrated_params.json",
     "Tissue_genital": f"Tiss_genital_{json_year}_calibrated_params.json",
     "Tissue_FNA": f"Tiss_FNA_{json_year}_calibrated_params.json",
@@ -183,6 +184,23 @@ SPECIMEN_TUNING_MATRIX = {
     },
 }
 
+
+# ---------------------------------
+# Helper for Empirical Positivity rates
+# ---------------------------------
+def get_empirical_positivity_config(specimen_key, fallback_pos):
+    pos_m = loaded_data.get(specimen_key, {}).get("positivity_metrics", {})
+    return {
+        "positivity_rate": pos_m.get("positivity_rate", fallback_pos),
+        "polymicrobial_rate": pos_m.get("polymicrobial_rate_given_positive", 0.25),
+        "organism_dist_given_positive": pos_m.get("organism_dist_given_positive", 
+            {"1_organism": 0.70, "2_organisms": 0.20, "3_organisms": 0.07, "4_plus_organisms": 0.03,} # fallbacks
+            ),
+        "second_colony_percent": pos_m.get("second_colony_percent", 0.20),
+        "third_colony_percent": pos_m.get("third_colony_percent", 0.10),
+        "four_colony_percent": pos_m.get("four_colony_percent", 0.05),
+    }
+
 # ---------------------------------
 # Define Configuration
 # ---------------------------------
@@ -213,7 +231,7 @@ SPECIMEN_TYPES = {
         "cancel_rate_percent": loaded_data["BloodCult"]["cancellation_metrics"]["lab_cancel_rate_pct"],
         "plating_time_range": (0.0, 0.0),
         "tech_review_range": (2.0, 4.0), 
-        "positivity_rate": 0.12,
+        "positivity_rate": ****get_empirical_positivity_config("BloodCult", 0.12),
         "hourly_arrival_weights": {
             "weekday": get_param("BloodCult", "hourly_weights_weekday"),
             "weekend": get_param("BloodCult", "hourly_weights_weekend"),          
@@ -234,7 +252,7 @@ SPECIMEN_TYPES = {
         "cancel_rate_percent": loaded_data["BodyFluid"]["cancellation_metrics"]["lab_cancel_rate_pct"],
         "plating_time_range": (0.0, 0.0),
         "tech_review_range": (2.0, 4.0), 
-        "positivity_rate": 0.14,
+        "positivity_rate": ****get_empirical_positivity_config("BodyFluid", 0.14),
         "hourly_arrival_weights": {
             "weekday": get_param("BodyFluid", "hourly_weights_weekday"),
             "weekend": get_param("BodyFluid", "hourly_weights_weekend"),          
@@ -251,7 +269,7 @@ SPECIMEN_TYPES = {
         "media_req": {"Blood_Agar": 1, "Chocolate_Agar": 1, "MacConkey": 1, "CNA_Agar": 1, "GN_Broth": 1},    
         "plating_time_range": (0.1, typical_max_plating_time),         
         "tech_review_range": (2.0, 4.0),  
-        "positivity_rate": 0.24,
+        "positivity_rate": ****get_empirical_positivity_config("Bone", 0.24),
         "initial_vol": 100,
         "daily_volume_mean": get_param("Bone", "daily_volume_mean"),
         "accession_time_config": get_accession_config("Bone"),
@@ -272,7 +290,7 @@ SPECIMEN_TYPES = {
         "accession_time_config": get_accession_config("Urine_Inv"),
         "accession_touch_time_min": 0.5,
         "accession_touch_time_max": 2.5,
-        "positivity_rate": 0.25,
+        "positivity_rate": ****get_empirical_positivity_config("Urine_Inv", 0.25),
         "cancel_rate_percent": loaded_data["Urine_Inv"]["cancellation_metrics"]["lab_cancel_rate_pct"],
         "plating_time_range": (0.1, typical_max_plating_time),
         "tech_review_range": (1.0, 3.0), 
@@ -287,7 +305,7 @@ SPECIMEN_TYPES = {
         "media_req": {"ChromeAgar": 1, "Blood_Agar": 1},
         "plating_time_range": (0.1, typical_max_plating_time),
         "tech_review_range": (1.0, 3.0), 
-        "positivity_rate": 0.5,
+        "positivity_rate": ****get_empirical_positivity_config("Urine_NonInv", 0.50),
         "daily_volume_mean": get_param("Urine_NonInv", "daily_volume_mean"),
         "accession_time_config": get_accession_config("Urine_NonInv"),
         "accession_touch_time_min": 0.5,
@@ -309,7 +327,7 @@ SPECIMEN_TYPES = {
         "media_req": {"Blood_Agar": 1, "Chocolate_Agar": 1, "MacConkey": 1},
         "plating_time_range": (0.1, typical_max_plating_time),        
         "tech_review_range": (2.0, 4.0), 
-        "positivity_rate": 0.2,
+        "positivity_rate": ****get_empirical_positivity_config("Resp_NonCF", 0.20),
         "initial_vol": 100,
         "daily_volume_mean": get_param("Resp_NonCF", "daily_volume_mean"),
         "accession_time_config": get_accession_config("Resp_NonCF"),
@@ -328,7 +346,7 @@ SPECIMEN_TYPES = {
         "media_req": {"Chocolate_Agar": 1, "Blood_Agar": 1, "MacConkey": 1, "CNA_Agar": 1, "BCSA_Agar": 1},
         "plating_time_range": (0.1, typical_max_plating_time),        
         "tech_review_range": (2.0, 4.0), 
-        "positivity_rate": 0.2,
+        "positivity_rate": ****get_empirical_positivity_config("Resp_CF", 0.20),
         "initial_vol": 100,
         "daily_volume_mean": get_param("Resp_CF", "daily_volume_mean"),
         "accession_time_config": get_accession_config("Resp_CF"),
@@ -351,7 +369,7 @@ SPECIMEN_TYPES = {
         "media_req": {"Blood_Agar": 1, "Chocolate_Agar": 1, "MacConkey": 1, "CNA_Agar": 1},
         "plating_time_range": (0.1, typical_max_plating_time),         
         "tech_review_range": (2.0, 5.0), 
-        "positivity_rate": 0.15,
+        "positivity_rate": ****get_empirical_positivity_config("Wound_other", 0.15),
         "initial_vol": 100,
         "daily_volume_mean": get_param("Wound_other", "daily_volume_mean"),
         "accession_time_config": get_accession_config("Wound_other"),
@@ -367,7 +385,7 @@ SPECIMEN_TYPES = {
         "media_req": {"Blood_Agar": 1, "Chocolate_Agar": 1, "MacConkey": 1, "CNA_Agar": 1, "ThayerMartin": 1},
         "plating_time_range": (0.1, typical_max_plating_time),               
         "tech_review_range": (2.0, 5.0), 
-        "positivity_rate": 0.15,
+        "positivity_rate": ****get_empirical_positivity_config("Wound_genital", 0.15),
         "initial_vol": 100,
         "daily_volume_mean": get_param("Wound_genital", "daily_volume_mean"),
         "accession_time_config": get_accession_config("Wound_genital"),
@@ -389,7 +407,7 @@ SPECIMEN_TYPES = {
         "media_req": {"Blood_Agar": 1, "Chocolate_Agar": 1, "MacConkey": 1, "CNA_Agar": 1},
         "plating_time_range": (0.1, typical_max_plating_time),                
         "tech_review_range": (4.0, 10.0), #
-        "positivity_rate": 0.15,
+        "positivity_rate": ****get_empirical_positivity_config("Tissue_other", 0.15),
         "initial_vol": 100,
         "daily_volume_mean": get_param("Tissue_other", "daily_volume_mean"),
         "accession_time_config": get_accession_config("Tissue_other"),
@@ -405,7 +423,7 @@ SPECIMEN_TYPES = {
         "media_req": {"Blood_Agar": 1, "Chocolate_Agar": 1, "MacConkey": 1, "MTM":1, "CNA_Agar": 1}, 
         "plating_time_range": (0.1, typical_max_plating_time),            
         "tech_review_range": (4.0, 10.0), 
-        "positivity_rate": 0.15,
+        "positivity_rate": ****get_empirical_positivity_config("Tissue_genital", 0.15),
         "initial_vol": 100,
         "daily_volume_mean": get_param("Tissue_genital", "daily_volume_mean"),
         "accession_time_config": get_accession_config("Tissue_genital"),
@@ -422,7 +440,7 @@ SPECIMEN_TYPES = {
         "media_req": {"GN_Broth": 1, "Chocolate_Agar": 1, "Blood_Agar": 1},    
         "plating_time_range": (0.1, typical_max_plating_time),           
         "tech_review_range": (4.0, 10.0), #
-        "positivity_rate": 0.15,
+        "positivity_rate": ****get_empirical_positivity_config("Tissue_FNA", 0.15),
         "initial_vol": 100,
         "daily_volume_mean": get_param("Tissue_FNA", "daily_volume_mean"),
         "accession_time_config": get_accession_config("Tissue_FNA"),
@@ -478,8 +496,7 @@ SPECIMEN_TYPES = {
 
     "Stool_Ecoli": {
         "media_req": {"Blood_Agar": 1, "MacConkey": 1, "HE_Agar": 1, "Campy_CVA": 1, "CT-SMAC": 1, "GN_Broth": 1},      
-        "cancel_rate_percent":0.02,    
-        "positivity_rate": 0.25,
+        "positivity_rate": ****get_empirical_positivity_config("Stool_Ecoli", 0.25),
         "plating_time_range": (0.1, typical_max_plating_time),   
         "tech_review_range": (0.5, 4.0), 
         "initial_vol": 100,
@@ -497,8 +514,7 @@ SPECIMEN_TYPES = {
     "Stool_Campy": {
         # "media_req": {"Blood_Agar": 1, "MacConkey": 1, "HE_Agar": 1, "Campy_CVA": 1, "CT-SMAC": 1, "GN_Broth": 1},      
         "media_req": {"Campy_CVA": 1},      
-        "cancel_rate_percent":0.02,    
-        "positivity_rate": 0.05,
+        "positivity_rate": ****get_empirical_positivity_config("Stool_Campy", 0.05),
         "plating_time_range": (0.1, typical_max_plating_time),   
         "tech_review_range": (0.5, 4.0), 
         "initial_vol": 100,
@@ -515,8 +531,7 @@ SPECIMEN_TYPES = {
 
     "Stool_Vibrio": {
         "media_req": {"Blood_Agar": 1, "MacConkey": 1, "TCBS": 1,},      
-        "cancel_rate_percent":0.02,    
-        "positivity_rate": 0.03,
+        "positivity_rate": ****get_empirical_positivity_config("Stool_Vibrio", 0.03),
         "plating_time_range": (0.1, typical_max_plating_time),   
         "tech_review_range": (0.5, 4.0), 
         "initial_vol": 100,
@@ -533,8 +548,7 @@ SPECIMEN_TYPES = {
 
     "Stool_Yersinia": {
         "media_req": {"MacConkey": 1},      
-        "cancel_rate_percent":0.02,   
-        "positivity_rate": 0.01,
+        "positivity_rate": ****get_empirical_positivity_config("Stool_Yersinia", 0.01),
         "plating_time_range": (0.1, typical_max_plating_time),   
         "tech_review_range": (0.5, 4.0), 
         "initial_vol": 100,
@@ -647,35 +661,94 @@ for _name, _cfg in SPECIMEN_TYPES.items():
 # Re-derive them from the raw file:   python calibrate_final_read.py --raw data/observed_2024_lis_clean.csv
 # extended_fraction is an UPPER BOUND for "final waits for an AFB/fungal culture": the LIS cannot separate that from
 # other long finals (anaerobes, slow growers, positives with long workups).  Set it lower if you know the lab's rate.
-FINAL_READ_BY_TYPE = {
-    # BCx finals are the Bactec 120 h protocol and match the LIS: no entry.
-    "BodyFluid":         {"hold_hours": (75, 127),     "extended_fraction": 0.12, "extended_hours": (318, 356)},
-    "Bone_Cx":           {"hold_hours": (94, 175), "extended_fraction": 0.361, "extended_hours": (328, 357), "positive_delay_hours": (8, 12)},
-    "Tissue":            {"hold_hours": (75, 137), "extended_fraction": 0.391, "extended_hours": (327, 350), "positive_delay_hours": (8, 12)},
-    "Tissue_FNA":        {"hold_hours": (98, 127), "extended_fraction": 0.122, "extended_hours": (268, 358)},
-    "Tissue_genital":    {"hold_hours": (68, 142), "extended_fraction": 0.123, "extended_hours": (330, 412)},
-    "Wound":             {"hold_hours": (62, 125), "extended_fraction": 0.08, "extended_hours": (327, 351), "positive_delay_hours": (8, 12)},
-    "Wound_Genital":     {"hold_hours": (63, 119), "extended_fraction": 0.022, "extended_hours": (260, 356), "positive_delay_hours": (6, 8)},
-    
-    "Respiratory":       {"hold_hours": (29, 50),   "extended_fraction": 0.16,  "extended_hours": (101, 179)},
-    "Resp_CystFibrosis": {"hold_hours": (55, 65),   "extended_fraction": 0.289,  "extended_hours": (118, 226)},
-
-    # "Respiratory":       {"hold_hours": (40, 68), "extended_fraction": 0.15, "extended_hours": (80, 160)},
-    # "Resp_CystFibrosis": {"hold_hours": (58, 106), "extended_fraction": 0.25, "extended_hours": (130, 210)},
-    "Respiratory":       {"hold_hours": (27, 84),  "extended_fraction": 0.105, "extended_hours": (102, 165)},
-    "Resp_CystFibrosis": {"hold_hours": (50, 125), "extended_fraction": 0.133, "extended_hours": (118, 252)},
-
-    # "Stool":             {"hold_hours": (72, 91), "extended_fraction": 0.0, "extended_hours": (0, 0), "positive_delay_hours": (5, 10)},
-    "Stool_Ecoli":       {"hold_hours": (60, 98), "extended_fraction": 0.0, "extended_hours": (0, 0), "positive_delay_hours": (5, 10)},
-    "Stool_Vibrio":      {"hold_hours": (24, 84), "extended_fraction": 0.0, "extended_hours": (0, 0), "positive_delay_hours": (5, 10)},
-    "Stool_Campy":       {"hold_hours": (72, 80), "extended_fraction": 0.0, "extended_hours": (0, 0), "positive_delay_hours": (5, 10)},
-    "Stool_Yersinia":    {"hold_hours": (60, 84), "extended_fraction": 0.0, "extended_hours": (0, 0), "positive_delay_hours": (5, 10)},
-    
-    "Urine_Invasive":    {"hold_hours": (32, 80), "extended_fraction": 0.25, "extended_hours": (80, 160)},
-    "Urine_NonInvasive": {"hold_hours": (19, 55), "extended_fraction": 0.12, "extended_hours": (62, 128)},
-    
+# Short 1-2 h final verification delay once the last incubator read completes,
+# plus empirical extended-hold fraction/hours (e.g., 14-day fungal/AFB holds) from LIS tat_metrics.
+# ------------------------------------------------------------------------------
+# Final-report timing & extended holds from LIS tat_metrics + stool pathways
+# ------------------------------------------------------------------------------
+_SPEC_TO_JSON_KEY = {
+    "BodyFluid":         "BodyFluid",
+    "Bone_Cx":           "Bone",
+    "Tissue":            "Tissue_other",
+    "Tissue_FNA":        "Tissue_FNA",
+    "Tissue_genital":    "Tissue_genital",
+    "Wound":             "Wound_other",
+    "Wound_Genital":     "Wound_genital",
+    "Respiratory":       "Resp_NonCF",
+    "Resp_CystFibrosis": "Resp_CF",
+    "Stool_Ecoli":       "Stool_Ecoli",
+    "Stool_Vibrio":      "Stool_Vibrio",
+    "Stool_Campy":       "Stool_Campy",
+    "Stool_Yersinia":    "Stool_Yersinia",
+    "Urine_Invasive":    "Urine_Inv",
+    "Urine_NonInvasive": "Urine_NonInv",
 }
 
+for _t, _jkey in _SPEC_TO_JSON_KEY.items():
+    if _t not in SPECIMEN_TYPES:
+        continue
+    _tat = loaded_data.get(_jkey, {}).get("tat_metrics", {})
+    _pos_delay = float(_tat.get("positive_delay_hours", 0.0) or 0.0)
+    _fr = {
+        "hold_hours": (1, 2),
+        "extended_fraction": float(_tat.get("extended_fraction", 0.0) or 0.0),
+        "extended_hours": tuple(_tat.get("extended_hours", (0, 0))),
+    }
+    if _pos_delay > 0:
+        _fr["positive_delay_hours"] = (max(0.0, _pos_delay - 2.0), _pos_delay + 2.0)
+    SPECIMEN_TYPES[_t]["final_read"] = _fr
+
+# ===== Stool pathways (modules/biochem_tests.py) =====
+_STOOL_PATHWAY_CFG = {
+    "Stool_Vibrio":   {"gn_broth_enrichment": False, "primary_incubation": {"hours": 18.0, "incubator": True}},
+    "Stool_Campy":    {"gn_broth_enrichment": False, "primary_incubation": {"hours": 72.0, "incubator": True}},
+    "Stool_Yersinia": {"gn_broth_enrichment": False, "primary_incubation": {"hours": 48.0, "incubator": False},
+                       "min_tsi_setup_time": 3.0, "max_tsi_setup_time": 7.0},
+}
+for _t, _c in _STOOL_PATHWAY_CFG.items():
+    if _t in SPECIMEN_TYPES:
+        SPECIMEN_TYPES[_t].update(_c)
+
+# ===== UofU urine: add only for 2025 (already included in 2026 urine CSVs) =====
+_UOFU_URINE_ROWS_2025 = {"Urine_Invasive": 4536, "Urine_NonInvasive": 37191}
+if json_year == 2025 and not globals().get("_UOFU_ADDED", False):
+    for _t, _n in _UOFU_URINE_ROWS_2025.items():
+        if _t in SPECIMEN_TYPES:
+            SPECIMEN_TYPES[_t]["daily_volume_mean"] = float(SPECIMEN_TYPES[_t]["daily_volume_mean"]) + _n / 365.0
+    _UOFU_ADDED = True
+
+# ===== Multi-day incubator read schedule per plated specimen type =====
+PLATE_READ_SCHEDULE_BY_TYPE = {
+    "Bone_Cx":           {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.60, 0.25, 0.15, 0.05, 0.01], "extended_fraction": 0.10, "extended_hours": (332, 340)},
+    "Tissue":            {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.60, 0.25, 0.15, 0.10, 0.01], "extended_fraction": 0.05, "extended_hours": (332, 340)},
+    "Tissue_FNA":        {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.65, 0.25, 0.05, 0.05, 0.01], "extended_fraction": 0.0,  "extended_hours": (0, 0)},
+    "Tissue_genital":    {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.65, 0.25, 0.05, 0.01, 0.01], "extended_fraction": 0.0,  "extended_hours": (0, 0)},
+    "Wound":             {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.70, 0.22, 0.15, 0.10, 0.02], "extended_fraction": 0.0,  "extended_hours": (0, 0)},
+    "Wound_Genital":     {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.75, 0.20, 0.05, 0.01, 0.01], "extended_fraction": 0.0,  "extended_hours": (0, 0)},
+    "Respiratory":       {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.80, 0.20, 0.05, 0.01, 0.01], "extended_fraction": 0.0,  "extended_hours": (0, 0)},
+    "Resp_CystFibrosis": {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.65, 0.25, 0.10, 0.05, 0.01], "extended_fraction": 0.0,  "extended_hours": (0, 0)},
+    "Urine_Invasive":    {"read_hours": [18, 24, 48],          "read_weights": [0.85, 0.15],                   "extended_fraction": 0.0,  "extended_hours": (0, 0)},
+    "Urine_NonInvasive": {"read_hours": [18, 24, 48],          "read_weights": [0.90, 0.10],                   "extended_fraction": 0.0,  "extended_hours": (0, 0)},
+    "Stool_Ecoli":       {"read_hours": [24, 48],              "read_weights": [0.85, 0.15],                   "extended_fraction": 0.0,  "extended_hours": (0, 0)},
+    "Stool_Campy":       {"read_hours": [72],                  "read_weights": [1.0],                          "extended_fraction": 0.0,  "extended_hours": (0, 0)},
+    "Stool_Vibrio":      {"read_hours": [18, 48],              "read_weights": [0.85, 0.15],                   "extended_fraction": 0.0,  "extended_hours": (0, 0)},
+    "Stool_Yersinia":    {"read_hours": [48],                  "read_weights": [1.0],                          "extended_fraction": 0.0,  "extended_hours": (0, 0)},
+}
+
+for _t, _sched in PLATE_READ_SCHEDULE_BY_TYPE.items():
+    if _t in SPECIMEN_TYPES:
+        SPECIMEN_TYPES[_t]["plate_read_schedule"] = dict(_sched)
+        # Sync empirical extended_fraction & extended_hours from tat_metrics if available
+        _jkey = _SPEC_TO_JSON_KEY.get(_t)
+        _tat = loaded_data.get(_jkey, {}).get("tat_metrics", {}) if _jkey else {}
+        if _tat:
+            SPECIMEN_TYPES[_t]["plate_read_schedule"]["extended_fraction"] = float(_tat.get("extended_fraction", 0.0) or 0.0)
+            _ext_hrs = tuple(_tat.get("extended_hours", (0, 0)))
+            if _ext_hrs != (0, 0):
+                SPECIMEN_TYPES[_t]["plate_read_schedule"]["extended_hours"] = _ext_hrs
+
+
+                
      
 for _t, _fr in FINAL_READ_BY_TYPE.items():
     if _t in SPECIMEN_TYPES:
@@ -712,12 +785,12 @@ _STOOL_FINALREAD_ALL = True
 # ===== UofU urine: processed by this lab, but not in the calibrated InvUrine / NonInv_Urine JSON files ============
 # Daily volume = usable LIS rows of the 2 UofU files in 2025 / 365 (4,536 invasive, 37,191 non-invasive).
 # Arrival pattern, cancel rate and accession time stay those of the in-house urine files (assumption: recalibrate from the combined files when you can).
-_UOFU_URINE_ROWS_2025 = {"Urine_Invasive": 4536, "Urine_NonInvasive": 37191}
-if not globals().get("_UOFU_ADDED", False):
-    for _t, _n in _UOFU_URINE_ROWS_2025.items():
-        if _t in SPECIMEN_TYPES:
-            SPECIMEN_TYPES[_t]["daily_volume_mean"] = float(SPECIMEN_TYPES[_t]["daily_volume_mean"]) + _n / 365.0
-    _UOFU_ADDED = True
+# _UOFU_URINE_ROWS_2025 = {"Urine_Invasive": 4536, "Urine_NonInvasive": 37191}
+# if not globals().get("_UOFU_ADDED", False):
+#     for _t, _n in _UOFU_URINE_ROWS_2025.items():
+#         if _t in SPECIMEN_TYPES:
+#             SPECIMEN_TYPES[_t]["daily_volume_mean"] = float(SPECIMEN_TYPES[_t]["daily_volume_mean"]) + _n / 365.0
+#     _UOFU_ADDED = True
 
 
 
@@ -728,15 +801,15 @@ if not globals().get("_UOFU_ADDED", False):
 # extended_fraction: share of negative plates held for an extended final read (e.g. 14-day fungal/AFB/anaerobe hold).
 PLATE_READ_SCHEDULE_BY_TYPE = {
 
-    "Bone_Cx":           {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.60, 0.25, 0.15], "extended_fraction": 0.1, "extended_hours": (332, 340)}, # 14 days ==336
-    "Tissue":            {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.60, 0.25, 0.15], "extended_fraction": 0.05, "extended_hours": (332, 340)},
+    "Bone_Cx":           {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.60, 0.25, 0.15, 0.05, 0.01], "extended_fraction": 0.1, "extended_hours": (332, 340)}, # 14 days ==336
+    "Tissue":            {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.60, 0.25, 0.15, 0.10, 0.01], "extended_fraction": 0.05, "extended_hours": (332, 340)},
 
-    "Tissue_FNA":        {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.65, 0.25, 0.10], "extended_fraction": 0.0, "extended_hours": (0, 0)},
-    "Tissue_genital":    {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.65, 0.25, 0.10], "extended_fraction": 0.0, "extended_hours": (0, 0)},
-    "Wound":             {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.70, 0.22, 0.08], "extended_fraction": 0.0, "extended_hours": (0, 0)},
-    "Wound_Genital":     {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.75, 0.20, 0.05], "extended_fraction": 0.0, "extended_hours": (0, 0)},
-    "Respiratory":       {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.80, 0.20],       "extended_fraction": 0.0, "extended_hours": (0, 0)},
-    "Resp_CystFibrosis": {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.65, 0.25, 0.10], "extended_fraction": 0.0, "extended_hours": (0, 0)},
+    "Tissue_FNA":        {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.65, 0.25, 0.05, 0.05, 0.01], "extended_fraction": 0.0, "extended_hours": (0, 0)},
+    "Tissue_genital":    {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.65, 0.25, 0.05, 0.01, 0.01], "extended_fraction": 0.0, "extended_hours": (0, 0)},
+    "Wound":             {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.70, 0.22, 0.15, 0.1, 0.02], "extended_fraction": 0.0, "extended_hours": (0, 0)},
+    "Wound_Genital":     {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.75, 0.20, 0.05, 0.01, 0.01], "extended_fraction": 0.0, "extended_hours": (0, 0)},
+    "Respiratory":       {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.80, 0.20, 0.05, 0.01, 0.01],       "extended_fraction": 0.0, "extended_hours": (0, 0)},
+    "Resp_CystFibrosis": {"read_hours": [24, 48, 72, 96, 120], "read_weights": [0.65, 0.25, 0.10, 0.05, 0.01], "extended_fraction": 0.0, "extended_hours": (0, 0)},
 
     "Urine_Invasive":    {"read_hours": [18, 24, 48],      "read_weights": [0.85, 0.15],       "extended_fraction": 0.0,   "extended_hours": (0, 0)},
     "Urine_NonInvasive": {"read_hours": [18, 24, 48],      "read_weights": [0.90, 0.10],       "extended_fraction": 0.0,   "extended_hours": (0, 0)},

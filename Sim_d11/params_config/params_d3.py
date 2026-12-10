@@ -73,8 +73,8 @@ TTP_CONFIGS = {
 # ---------------------------------------------------
 # Specimen configurations to load
 configs_to_load = {
-    "BloodCult": f"BCx_{json_year}_calibrated_params.json",
-    "BodyFluid": f"BodyFluid_{json_year}_calibrated_params.json",
+    "BloodCult": f"BCx_Filtered_{json_year}_calibrated_params.json",
+    "BodyFluid": f"BodyFluid_Filtered_{json_year}_calibrated_params.json",
 }
 
 # ---------------------------------------------------
@@ -423,34 +423,49 @@ positive_specimen_rate = 0.12      # X: proportion of specimens that are culture
 # NonBlood specimens -------------
 multiple_organism_rate = 0.40      # Y: proportion of positive specimens with >1 organism
 
-# Blood specimens -------------
-# References:
-# 6%; PMID: 2181231: Polymicrobial bacteremia in the late 1980s: predictors of outcome and review of the literature. Cooper GS 
-# Cite 5-20%; Orgs ranged from 2-5 DOI: 10.1097/INF.0b013e31816591be; Polymicrobial Bloodstream Infection in Pediatric Patients; Sutter 2008
-# 91 (poly) vs. 407(mono) polymicrobial Bcx --> 10.1016/0732-8893(86)90001-5; Clinical importance of polymicrobial bacteremia
-# 11.4%; Polymicrobial bloodstream infections: Epidemiology and impact on mortality; 10.1016/j.jgar.2013.06.005
-# 94 (poly) vs. 1715 (mono) == 5.4% polymicrobial Bcx --> doi: 10.1001/jama.1979.03300220023016; Polymicrobial Bacteremia
-polymicrobial_Bcx_rate_min = 0.06
-polymicrobial_Bcx_rate_max = 0.15
-# Rough average of 6 and 15...
-polymicrobial_Bcx_rate = 0.105
+# # Blood specimens -------------
+# # References:
+# # 6%; PMID: 2181231: Polymicrobial bacteremia in the late 1980s: predictors of outcome and review of the literature. Cooper GS 
+# # Cite 5-20%; Orgs ranged from 2-5 DOI: 10.1097/INF.0b013e31816591be; Polymicrobial Bloodstream Infection in Pediatric Patients; Sutter 2008
+# # 91 (poly) vs. 407(mono) polymicrobial Bcx --> 10.1016/0732-8893(86)90001-5; Clinical importance of polymicrobial bacteremia
+# # 11.4%; Polymicrobial bloodstream infections: Epidemiology and impact on mortality; 10.1016/j.jgar.2013.06.005
+# # 94 (poly) vs. 1715 (mono) == 5.4% polymicrobial Bcx --> doi: 10.1001/jama.1979.03300220023016; Polymicrobial Bacteremia
+# polymicrobial_Bcx_rate_min = 0.06
+# polymicrobial_Bcx_rate_max = 0.15
+# # Rough average of 6 and 15...
+# polymicrobial_Bcx_rate = 0.105
 
-# =================================================================================
+# # =================================================================================
 
-# workup_required_rate = 0.30        # Z: proportion of positive / multi-organism samples that need repeat workup
-monomicrobial_additional_workup_rate = 0.15  # positive monomicrobial specimens that still need a follow-up workup
-polymicrobial_workup_required_rate = 0.25    # positive polymicrobial specimens that require additional workup
-polymicrobial_all_organisms_worked_rate = 0.65  # fraction of polymicrobial workups that plate all organisms, not just a subset
+# # workup_required_rate = 0.30        # Z: proportion of positive / multi-organism samples that need repeat workup
+# monomicrobial_additional_workup_rate = 0.15  # positive monomicrobial specimens that still need a follow-up workup
+# polymicrobial_workup_required_rate = 0.25    # positive polymicrobial specimens that require additional workup
+# polymicrobial_all_organisms_worked_rate = 0.65  # fraction of polymicrobial workups that plate all organisms, not just a subset
 
-# Legacy distributional probabilities retained for compatibility with the existing specimen workflow. 
-# They are interpreted as the underlying distribution driving the above three-stage calibration layer.
-second_colony_blood_percent = 0.12
-third_colony_blood_percent = 0.05
-four_colony_blood_percent = 0.01
+# # Legacy distributional probabilities retained for compatibility with the existing specimen workflow. 
+# # They are interpreted as the underlying distribution driving the above three-stage calibration layer.
+# second_colony_blood_percent = 0.12
+# third_colony_blood_percent = 0.05
+# four_colony_blood_percent = 0.01
 
-second_colony_percent = 0.20
-third_colony_percent = 0.1
-four_colony_percent = 0.05
+# second_colony_percent = 0.20
+# third_colony_percent = 0.1
+# four_colony_percent = 0.05
+_bcx_pos = loaded_data.get("BloodCult", {}).get("positivity_metrics", {})
+_bcx_dist = _bcx_pos.get("organism_dist_given_positive", {})
+
+positive_specimen_rate = _bcx_pos.get("positivity_rate", 0.12)
+polymicrobial_Bcx_rate = _bcx_pos.get("polymicrobial_rate_given_positive", 0.105)
+
+second_colony_blood_percent = round(
+    _bcx_dist.get("2_organisms", 0.08) + _bcx_dist.get("3_organisms", 0.02) + _bcx_dist.get("4_plus_organisms", 0.005), 4
+)
+third_colony_blood_percent = round(
+    _bcx_dist.get("3_organisms", 0.02) + _bcx_dist.get("4_plus_organisms", 0.005), 4
+)
+four_colony_blood_percent = round(_bcx_dist.get("4_plus_organisms", 0.005), 4)
+
+
 
 
 # -------- Need to subculture
