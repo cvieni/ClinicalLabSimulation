@@ -142,11 +142,11 @@ def plan_biochem(env, spec_id, spec_type, spec_cfg, phase, isolates):
             for k, s in enumerate(BIOCHEM_PLAN.get(spec_type, {}).get(phase, []))]
 
 
-def split_jobs(jobs, isolates):
-    """(run now at the plate read, defer to the next plate).  Rule: the tech who read the plate runs the test only if it is the isolate's
-    first plate and it has not been incubated twice; step option at_read=True forces 'now'.  Otherwise the test waits for the next plate that
-    has been incubated once, i.e. the subculture, and is run by whoever reads it."""
-    if isolates.eligible_at_read():
+def split_jobs(jobs, isolates, needs_subculture=False):
+    """Run presumptive bench tests immediately at the plate read for monomicrobial cultures
+    (or when no subculture is needed). If polymicrobial and subculturing is required,
+    defer tests (except at_read=True) to the subculture plate the next day."""
+    if isolates.n <= 1 or not needs_subculture:
         return list(jobs), []
     return [j for j in jobs if j.step.get("at_read")], [j for j in jobs if not j.step.get("at_read")]
 

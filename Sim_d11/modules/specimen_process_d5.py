@@ -366,12 +366,14 @@ def _get_workup_tech(resources, spec_type, is_blood_culture, is_body_fluid, is_u
 
 
 def _handle_direct_plating_path(env, spec_id, spec_type, spec_cfg, rng, resources, inventory, tracker,
-                                spec_priority, plating_batcher):
+                                spec_priority, plating_batcher, force_manual=False):
     """Direct plating (urine, wound, stool, sputum, ...). Returns True if the specimen continues."""
     is_stool_culture = spec_cfg.get("is_stool", False) or spec_type.upper().startswith("STOOL")
     is_urine_culture = spec_cfg.get("is_urine", False) or spec_type.upper().startswith("URINE")
 
-    use_automated_system = rng.py.random() < p.auto_plating_probability
+    use_automated_system = False if force_manual else (rng.py.random() < p.auto_plating_probability)
+    # use_automated_system = rng.py.random() < p.auto_plating_probability
+
     if (is_stool_culture or is_urine_culture) and use_automated_system:
         success = yield from process_automated_wasp(env, spec_id, spec_type, spec_cfg, inventory, tracker)
     else:
@@ -385,10 +387,15 @@ def _handle_direct_plating_path(env, spec_id, spec_type, spec_cfg, rng, resource
         yield env.timeout(6.0 * 60.0)
         tracker.log_event(spec_id, spec_type, EV.GN_BROTH_INCUBATION_DONE, env.now)
 
-        with req_resource(resources["tech_plating"], spec_priority) as req:
+        # with req_resource(resources["tech_plating"], spec_priority) as req:
+        #     yield req
+        #     with req_resource(resources["plating_bench"], spec_priority) as p_req:
+                # yield p_req
+        with req_resource(resources["tech_plating"], DAY2_WORKUP_PRIORITY) as req:
             yield req
-            with req_resource(resources["plating_bench"], spec_priority) as p_req:
+            with req_resource(resources["plating_bench"], DAY2_WORKUP_PRIORITY) as p_req:
                 yield p_req
+
                 tracker.log_event(spec_id, spec_type, EV.GN_BROTH_SUBCULTURE_START, env.now)
                 media_allocated = yield from consume_media_inventory(env, inventory, tracker, spec_id, spec_type,
                                                                      {"HE_Agar": 1})
@@ -470,8 +477,15 @@ def _specimen_workflow(env, spec_id, spec_type, resources, inventory, tracker,
     # ---- 1. arrival & pre-analytical rejection --------------------------------------
     tracker.log_event(spec_id, spec_type, EV.ARRIVED, env.now)
 
+
+    # Specifically for body fluids --- (can arrive in bottle vs. as specimen)
+    bf_in_bottle = (is_body_fluid
+        and rng.py.random() < float(spec_cfg.get("bactec_bottle_fraction"))
+    )
+    uses_bactec = is_blood_culture or bf_in_bottle
+
    # ---- 1b. consume blood culture bottles for Bcx and Body Fluids ---------------
-    arrival_media = spec_cfg.get("arrival_media_req")
+    arrival_media = spec_cfg.get("arrival_media_req") if uses_bactec else None
     # if arrival_media:
     #     bottles_allocated = yield from consume_media_inventory(env, inventory, tracker, spec_id, spec_type, arrival_media)
     #     if not bottles_allocated:
@@ -515,14 +529,18 @@ def _specimen_workflow(env, spec_id, spec_type, resources, inventory, tracker,
     spec_priority = _downstream_priority(spec_priority, spec_cfg)
 
     # ---- 2. primary pathway ---------------------------------------------------------
-    if is_blood_culture or is_body_fluid:
+    if uses_bactec:
         path_ok = yield from _handle_blood_culture_path(
             env, spec_id, spec_type, spec_cfg, rng, resources, inventory, tracker,
             spec_priority, priority_plating_store)
     else:
+        if is_body_fluid:
+            yield from process_GramStain(
+                env, spec_id, spec_type, resources, tracker, spec_priority, "tech_routine", rng=rng.py
+            )
         path_ok = yield from _handle_direct_plating_path(
             env, spec_id, spec_type, spec_cfg, rng, resources, inventory, tracker,
-            spec_priority, plating_batcher)
+            spec_priority, plating_batcher, force_manual=is_body_fluid)
     if not path_ok:
         return
 
@@ -533,7 +551,8 @@ def _specimen_workflow(env, spec_id, spec_type, resources, inventory, tracker,
     positive_specimen = False
     # n_reads_done = 0
 
-    if is_blood_culture or is_body_fluid:
+    # if (is_blood_culture or is_body_fluid) and if uses_bactec:
+    if uses_bactec:
         with req_resource(tech_resource, spec_priority) as req:
             yield req
             note_processor(env, spec_id, spec_type, req, tech_resource)
@@ -618,10 +637,19 @@ def _specimen_workflow(env, spec_id, spec_type, resources, inventory, tracker,
     isolates = get_isolates(env, spec_id, spec_type,
                             lambda r: _sample_num_colonies(spec_cfg, PyRng(r), is_blood_culture))
     num_colonies = isolates.n
-    isolates.start_plate(plate_incubations(spec_cfg, was_reincubated))     # v6: incubations this plate has had at the read
+    isolates.start_plate(plate_incubations(spec_cfg, was_reincubated))
+
+    # Decide subculture need first so polymicrobial subcultures defer biochem to the next day,
+    # while monomicrobial cultures run biochem immediately on the first positive read day.
+    needs_workup, batch_size = _sample_repeat_workup_profile(spec_cfg, rng, num_colonies)
+    defer_biochem = (num_colonies > 1) and needs_workup
+
     parallel_bench = []
-    bench_now, bench_later = split_jobs(plan_biochem(env, spec_id, spec_type, spec_cfg, 'presumptive', isolates), isolates)
-    # first plate, not incubated twice -> the tech who read it runs the tests now, before any subculture
+    bench_now, bench_later = split_jobs(
+        plan_biochem(env, spec_id, spec_type, spec_cfg, 'presumptive', isolates),
+        isolates,
+        needs_subculture=defer_biochem,
+    )
     _ok, _procs = yield from run_biochem_jobs(env, spec_id, spec_type, spec_cfg, resources, tracker, spec_priority,
                                               'presumptive', isolates, bench_now)
     parallel_bench += _procs
@@ -631,11 +659,6 @@ def _specimen_workflow(env, spec_id, spec_type, resources, inventory, tracker,
     if num_colonies >= 4:
         tracker.log_event(spec_id, spec_type, EV.MIXED_FLORA, env.now)
 
-    needs_workup, batch_size = _sample_repeat_workup_profile(spec_cfg, rng, num_colonies)
-    # _tkey = 'tech_blood' if is_blood_culture else 'tech_routine'
-
-    # Modified above code 12/10/26 ---->
-    # _tkey = 'tech_blood' if is_blood_culture else 'tech_routine'
     spec_priority = DAY2_WORKUP_PRIORITY
     is_urine_culture = flags["is_urine_culture"]
     is_stool_culture = flags["is_stool_culture"]
@@ -664,14 +687,7 @@ def _specimen_workflow(env, spec_id, spec_type, resources, inventory, tracker,
         parallel_bench.extend(pr)
         _deferred_state['closed'] = not ok2
 
-    if not needs_workup and bench_later:
-        ok = yield from _perform_repeat_workup_batch(
-            env, spec_id, spec_type, spec_cfg, rng, resources, inventory, tracker,
-            DAY2_WORKUP_PRIORITY, _workup_tech_selector, max(1, min(num_colonies, len(isolates.isolates))))
-        if not ok:
-            tracker.log_event(spec_id, spec_type, EV.ABORTED, env.now); return
-        yield from _after_first_subculture()
-    elif not needs_workup:
+    if not needs_workup:
         tracker.log_event(spec_id, spec_type, EV.POSITIVE_NO_WORKUP, env.now)
     else:
         ok = yield from _run_workup_rounds(
