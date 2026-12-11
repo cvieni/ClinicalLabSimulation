@@ -332,14 +332,14 @@ PLATE_READ_SCHEDULE_BY_TYPE = {
     "Tissue_genital":    {"read_hours": [24, 48, 72, 96, 120],           "read_weights": [0.65, 0.22, 0.08, 0.03, 0.02]},
 
     # Wound Culture Procedure SOP: MICRO-PROC-034 ---
-    "Wound":             {"read_hours": [18, 30, 48, 72, 96, 120],       "read_weights": [0.45, 0.25, 0.18, 0.08, 0.03, 0.01]},
+    "Wound":             {"read_hours": [18, 30, 48, 72, 96, 120],       "read_weights": [0.25, 0.35, 0.25, 0.10, 0.05, 0.01]},
     "Wound_Genital":     {"read_hours": [18, 30, 48, 72, 96, 120],       "read_weights": [0.50, 0.25, 0.15, 0.07, 0.02, 0.01]},
 
     # Respiratory Culture Procedure SOP: MICRO-PROC-001 ---
     # "Respiratory":       {"read_hours": [18, 24, 48],                "read_weights": [0.50, 0.32, 0.1]},
     # "Resp_CystFibrosis": {"read_hours": [18, 24, 48, 72],                "read_weights": [0.40, 0.30, 0.20, 0.10]},
-    "Respiratory":       {"read_hours": [24, 48],     "read_weights": [0.85, 0.15]},
-    "Resp_CystFibrosis": {"read_hours": [24, 48, 72], "read_weights": [0.70, 0.20, 0.10]},
+    "Respiratory":       {"read_hours": [24, 48],     "read_weights": [0.75, 0.25]},
+    "Resp_CystFibrosis": {"read_hours": [24, 48, 72], "read_weights": [0.50, 0.40, 0.10]},
 
     # "Urine_Invasive":    {"read_hours": [18, 24],                        "read_weights": [0.85, 0.15]},
     # "Urine_NonInvasive": {"read_hours": [18, 24],                        "read_weights": [0.90, 0.10]},
@@ -380,6 +380,18 @@ for _t, _sched in PLATE_READ_SCHEDULE_BY_TYPE.items():
 # -------------------------------
 
 
+
+# ------------------------------------------------------------------------------
+# Per-specimen polymicrobial & additional workup probabilities
+# Keys match global params in params_d3.py and override them via _rate(spec_cfg, key)
+# ------------------------------------------------------------------------------
+WORKUP_RATES_BY_TYPE = {
+    "Respiratory":       {"multiple_organism_rate": 0.40,  "monomicrobial_additional_workup_rate": 0.45, "polymicrobial_workup_required_rate": 0.60, "polymicrobial_all_organisms_worked_rate": 0.80, "Phoenix_test_percent": 0.65},
+    "Resp_CystFibrosis": {"multiple_organism_rate": 0.65,  "monomicrobial_additional_workup_rate": 0.80, "polymicrobial_workup_required_rate": 0.90, "polymicrobial_all_organisms_worked_rate": 0.90, "maldi_testing_percent": 0.95, "Phoenix_test_percent": 0.85},
+}
+
+
+
 # -------------------------------
 # Plate incubation times ------------
 # -------------------------------
@@ -411,8 +423,8 @@ SPECIMEN_TUNING_MATRIX = {
 
 EXTENDED_HOLD_FALLBACK_BY_TYPE = {
     # Extended hold possible -----
-    "Bone_Cx":           0.15,    "Wound":             0.15,
-    "Tissue":            0.15,    "Tissue_FNA":        0.15,    "Tissue_genital":    0.15,
+    "Bone_Cx":           0.15,    "Wound":             0.30, # 0.25 * % pos (~0.25) == 0.5%
+    "Tissue":            0.25,    "Tissue_FNA":        0.5,    "Tissue_genital":    0.4,
     # Extended hold NOT possible -----
       "Wound_Genital":     0.0,
     "BodyFluid":         0.0,    "Respiratory":       0.0,  "Resp_CystFibrosis": 0.0,
@@ -429,25 +441,42 @@ EXTENDED_HOLD_ELIGIBLE_TYPES = {
 # ==============================================================================
 # 4. Single Hydration Pass: Attach LIS JSON Data, Priorities, Schedules & Tuning
 # ==============================================================================
+# def apply_empirical_positivity_config(spec_dict, specimen_key, fallback_pos):
+#     pos_m = loaded_data.get(specimen_key, {}).get("positivity_metrics", {})
+#     spec_dict.update({        
+#         "positivity_rate": pos_m.get("positivity_rate", fallback_pos),
+#         # "multiple_organism_rate": pos_m.get("polymicrobial_rate_given_positive", 0.25),
+#         # No fallback ------------
+#         "multiple_organism_rate": pos_m.get("polymicrobial_rate_given_positive"),
+#         "organism_dist_given_positive": pos_m.get(
+#             "organism_dist_given_positive",
+#             {"1_organism": 0.70, "2_organisms": 0.20, "3_organisms": 0.07, "4_plus_organisms": 0.03},
+#         ),
+#         # "second_colony_percent": pos_m.get("second_colony_percent", 0.20),
+#         # "third_colony_percent": pos_m.get("third_colony_percent", 0.10),
+#         # "four_colony_percent": pos_m.get("four_colony_percent", 0.05),
+#         # No fallback ------------
+#         "second_colony_percent": pos_m.get("second_colony_percent"),
+#         "third_colony_percent": pos_m.get("third_colony_percent"),
+#         "four_colony_percent": pos_m.get("four_colony_percent"),
+#     })
+
 def apply_empirical_positivity_config(spec_dict, specimen_key, fallback_pos):
     pos_m = loaded_data.get(specimen_key, {}).get("positivity_metrics", {})
+    emp_poly = pos_m.get("polymicrobial_rate_given_positive")
     spec_dict.update({        
         "positivity_rate": pos_m.get("positivity_rate", fallback_pos),
-        # "multiple_organism_rate": pos_m.get("polymicrobial_rate_given_positive", 0.25),
-        # No fallback ------------
-        "multiple_organism_rate": pos_m.get("polymicrobial_rate_given_positive"),
+        # LIS JSON polymicrobial rate wins when present; WORKUP_RATES_BY_TYPE is only the fallback
+        "multiple_organism_rate": emp_poly if emp_poly is not None else spec_dict.get("multiple_organism_rate"),
         "organism_dist_given_positive": pos_m.get(
             "organism_dist_given_positive",
             {"1_organism": 0.70, "2_organisms": 0.20, "3_organisms": 0.07, "4_plus_organisms": 0.03},
         ),
-        # "second_colony_percent": pos_m.get("second_colony_percent", 0.20),
-        # "third_colony_percent": pos_m.get("third_colony_percent", 0.10),
-        # "four_colony_percent": pos_m.get("four_colony_percent", 0.05),
-        # No fallback ------------
         "second_colony_percent": pos_m.get("second_colony_percent"),
         "third_colony_percent": pos_m.get("third_colony_percent"),
         "four_colony_percent": pos_m.get("four_colony_percent"),
     })
+
 
 
 for spec_name, cfg in SPECIMEN_TYPES.items():
@@ -462,7 +491,12 @@ for spec_name, cfg in SPECIMEN_TYPES.items():
         "weekday": get_param(json_key, "hourly_weights_weekday"),
         "weekend": get_param(json_key, "hourly_weights_weekend"),
     }
+    cfg["weekday_daily_volume_mean"] = raw_json.get("weekday_daily_volume_mean", cfg["daily_volume_mean"])
+    cfg["weekend_daily_volume_mean"] = raw_json.get("weekend_daily_volume_mean", cfg["daily_volume_mean"])
+
     apply_empirical_positivity_config(cfg, json_key, fallback_pos)
+    if spec_name in WORKUP_RATES_BY_TYPE:
+        cfg.update(WORKUP_RATES_BY_TYPE[spec_name])
 
     # B. Priority & STAT fraction
     cat = PRIORITY_CATEGORY_BY_TYPE.get(spec_name)
@@ -519,9 +553,15 @@ def _merge_urine_with_uofu(spec_key: str, arup_cfg_key: str, uofu_cfg_key: str):
     v_arup = float(arup["daily_volume_mean"])
     v_uofu = float(uofu["daily_volume_mean"])
     v_tot = v_arup + v_uofu
+
     if v_tot <= 0:
         raise ValueError(f"Combined daily_volume_mean <= 0 for {spec_key}")
     w_a, w_u = v_arup / v_tot, v_uofu / v_tot
+
+    spec = SPECIMEN_TYPES[spec_key]
+    spec["daily_volume_mean"] = v_tot
+    spec["weekday_daily_volume_mean"] = float(arup.get("weekday_daily_volume_mean", v_arup)) + float(uofu.get("weekday_daily_volume_mean", v_uofu))
+    spec["weekend_daily_volume_mean"] = float(arup.get("weekend_daily_volume_mean", v_arup)) + float(uofu.get("weekend_daily_volume_mean", v_uofu))
 
     spec = SPECIMEN_TYPES[spec_key]
     spec["daily_volume_mean"] = v_tot
