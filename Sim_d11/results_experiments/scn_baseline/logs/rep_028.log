@@ -1,4 +1,4 @@
 === Simulation Log Started for 60.0 Days (86400.0 mins) ===
 Seed: 70 | Peak worker pool: accession=14, plating=10
-TTP sources: {}
+TTP sources: {'BloodCult': 'LIS JSON', 'BodyFluid': 'LIS JSON'}
 === Simulation Completed at Sim Time 86400.0 min ===

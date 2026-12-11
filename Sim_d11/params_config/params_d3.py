@@ -5,48 +5,7 @@ import numpy as np
 import scipy.stats as stats
 import warnings
 
-
-# ==============================================================================
-# Load calibrated parameters from ARUP data
-# ==============================================================================
-file_dir = os.path.dirname(os.path.abspath(__file__))
-# print("file_dir = ", file_dir)
-
-# Sim root directory
-PROJECT_ROOT = os.path.dirname(file_dir)
-# print("PROJECT_ROOT = ", PROJECT_ROOT)
-
-# Directory with ARUP_data (one above project root)
-PARENT_DIR = os.path.dirname(PROJECT_ROOT)
-# print("PARENT_DIR = ", PARENT_DIR)
-
-
-# ---- Probability curves from LIS ----
-json_year = 2025
-
-# Option A: If SpecimenCurveJsons is at the root of your drive (/SpecimenCurveJsons/...)
-# Option B: If SpecimenCurveJsons is inside your project root (Sim_d8/SpecimenCurveJsons/...)
-_json_candidates = [
-    os.path.join("/SpecimenCurveJsons", f"json_clned_data_{json_year}"),
-    os.path.join(PROJECT_ROOT, "SpecimenCurveJsons", f"json_clned_data_{json_year}"),
-    os.path.join(PARENT_DIR, "ARUP_data", f"json_clned_data_{json_year}"),
-]
-
-json_path = os.path.join(PROJECT_ROOT, "SpecimenCurveJsons", f"json_clned_data_{json_year}")
-# print("json_path = ", json_path)
-
-
-json_dir = next((p for p in _json_candidates if os.path.isdir(p)), None)
-
-# if json_dir is not None:
-    # print("json_dir = ", json_path)
-    
-if json_dir is None:
-    raise FileNotFoundError(
-        "Could not find specimen JSON directory. Checked:\n"
-        + "\n".join(_json_candidates)
-    )
-# ---- Probability curves from LIS ----
+from params_config.specimen_config_d3 import loaded_data as _SPEC_LOADED_DATA
 
 
 # First define fallback time to positive params:
@@ -68,15 +27,6 @@ TTP_CONFIGS = {
     }
 }
 
-
-# ---------------------------------------------------
-# ---------------------------------------------------
-# Specimen configurations to load
-configs_to_load = {
-    "BloodCult": f"BCx_Filtered_{json_year}_calibrated_params.json",
-    "BodyFluid": f"BodyFluid_Filtered_{json_year}_calibrated_params.json",
-}
-
 # ---------------------------------------------------
 # ---------------------------------------------------
 
@@ -86,41 +36,33 @@ configs_to_load = {
 # ALLOW_DEFAULT_TTP = os.environ.get("LABSIM_ALLOW_DEFAULT_TTP", "0") == "0"
 ALLOW_DEFAULT_TTP = os.environ.get("LABSIM_ALLOW_DEFAULT_TTP", "0") == "1"
 
-
 # Where each TTP config came from; stamp this into run outputs.
 TTP_SOURCE = {}
-loaded_data = {}
-
 
 # ---------------------------------
-# JSON load
+# JSON load from specimen_config for BCx and BodyFluids
 # ---------------------------------
-for specimen_key, filename in configs_to_load.items():
-    json_path = os.path.join(json_dir, filename)
-
-    ttp_section = {}
-    if os.path.exists(json_path):
-        with open(json_path, "r") as f:
-            data = json.load(f)
-        loaded_data[specimen_key] = data
-        ttp_section = data.get("ttp_config", {})
-    else:
-        loaded_data[specimen_key] = {}
+for specimen_key in ("BloodCult", "BodyFluid"):
+    data = _SPEC_LOADED_DATA.get(specimen_key, {})
+    ttp_section = data.get("ttp_config", {})
 
     if ttp_section:
         TTP_CONFIGS[specimen_key] = {
             "params": ttp_section.get("params", DEFAULT_TTP_PARAMS),
             "min_ttp_hrs": ttp_section.get("min_ttp_hrs", DEFAULT_MIN_TTP),
-            "max_ttp_hrs": ttp_section.get("max_ttp_hrs", DEFAULT_MAX_TTP)
+            "max_ttp_hrs": ttp_section.get("max_ttp_hrs", DEFAULT_MAX_TTP),
         }
+        TTP_SOURCE[specimen_key] = "LIS JSON"
     elif ALLOW_DEFAULT_TTP:
-            TTP_SOURCE[specimen_key] = "DEFAULT (uncalibrated)"
-            warnings.warn(f"Using UNCALIBRATED default TTP params for '{specimen_key}' "
-                            f"(no usable ttp_config in {json_path}).")
+        TTP_SOURCE[specimen_key] = "DEFAULT (uncalibrated)"
+        warnings.warn(
+            f"Using UNCALIBRATED default TTP params for '{specimen_key}' "
+            f"(no usable ttp_config in loaded_data)."
+        )
     else:
         raise FileNotFoundError(
-            f"No usable 'ttp_config' for '{specimen_key}' at {json_path}. "
-            f"Fix the path, or set LABSIM_ALLOW_DEFAULT_TTP=1 to run on uncalibrated defaults."
+            f"No usable 'ttp_config' for '{specimen_key}' in loaded_data. "
+            f"Fix the JSON, or set LABSIM_ALLOW_DEFAULT_TTP=1 to run on uncalibrated defaults."
         )
 
 _warned_ttp_keys = set()
@@ -273,9 +215,8 @@ std_time2posBdyFld = 10.0
 # read_min_incubation_*_hours and is then read at the NEXT slot in plate_read_hours_*.
 # Slot hours are hours-of-day (7.5 = 07:30). PLACEHOLDERS: set from the time-of-day histogram of
 # your LIS "plate read" / "Day-2 review" timestamps.
-scheduled_reads_enabled = True
-plate_read_hours_weekday = (7.0, 15.0)
-plate_read_hours_weekend = (8.0,)
+
+
 # --- Scheduled tech plate reads (WASP images continuously; techs read at these slots) ---
 scheduled_reads_enabled = True
 plate_read_hours_weekday = [7, 15]      # keep your existing weekday read slots
@@ -451,7 +392,7 @@ polymicrobial_all_organisms_worked_rate = 0.65  # fraction of polymicrobial work
 # second_colony_percent = 0.20
 # third_colony_percent = 0.1
 # four_colony_percent = 0.05
-_bcx_pos = loaded_data.get("BloodCult", {}).get("positivity_metrics", {})
+_bcx_pos = _SPEC_LOADED_DATA.get("BloodCult", {}).get("positivity_metrics", {})
 _bcx_dist = _bcx_pos.get("organism_dist_given_positive", {})
 
 positive_specimen_rate = _bcx_pos.get("positivity_rate", 0.12)

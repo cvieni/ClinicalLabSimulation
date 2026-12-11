@@ -4,7 +4,10 @@
   "seed": 42,
   "overrides": null,
   "initial_conditions": null,
-  "ttp_source": {},
+  "ttp_source": {
+    "BloodCult": "LIS JSON",
+    "BodyFluid": "LIS JSON"
+  },
   "warmup_days": 7.0,
   "cooldown_days": 20.0,
   "scheduled_reads_enabled": true

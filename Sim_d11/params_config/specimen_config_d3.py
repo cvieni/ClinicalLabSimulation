@@ -3,11 +3,11 @@ import json
 import numpy as np
 
 from params_config.specimen_config_helperfunctions import (
-    get_param, get_accession_config, create_fallback_accession_config,
+    get_param, get_accession_config,
     extract_lognormal_config, get_shift_label_for_hour, get_shift_label_for_time,
     resolve_specimen_tuning_value, resolve_time_range_override, normalize_specimen_key,
-    apply_specimen_shift_tuning, clear_specimen_shift_tuning
-    )
+    apply_specimen_shift_tuning, clear_specimen_shift_tuning,
+)
 
 
 # ==============================================================================
@@ -58,6 +58,8 @@ configs_to_load = {
     "Bone":             f"Bone_Filtered_{json_year}_calibrated_params.json",
     "Urine_Inv":        f"InvUrine_{json_year}_calibrated_params.json",
     "Urine_NonInv":     f"NonInv_Urine_{json_year}_calibrated_params.json",
+    "Urine_Inv_UofU":    f"Inv_Urine_UofU_{json_year}_calibrated_params.json",
+    "Urine_NonInv_UofU": f"NonInv_Urine_UofU_{json_year}_calibrated_params.json",
 
     "Resp_NonCF":       f"RespNonCF_Filtered_{json_year}_calibrated_params.json",
     "Resp_CF":          f"RespCF_Filtered_{json_year}_calibrated_params.json",
@@ -84,8 +86,6 @@ for specimen_key, filename in configs_to_load.items():
     else:
         print(f"Config.py: ERROR - Required JSON for {specimen_key} not found at {json_path}")
         loaded_data[specimen_key] = {}
-
-
 
 # Map simulation specimen name & give fallback positivity rate -> (JSON key, fallback positivity rate)
 # (JSON NAME, Approx. Positivity Rate)
@@ -460,6 +460,54 @@ for spec_name, cfg in SPECIMEN_TYPES.items():
             cfg["tuning_overrides"].setdefault(shift_name, {}).update(values)
 
 # Add UofU 2025 urine volume (already merged into 2026+ urine CSVs)
-if json_year == 2025:
-    for _t, _n in {"Urine_Invasive": 4536, "Urine_NonInvasive": 37191}.items():
-        SPECIMEN_TYPES[_t]["daily_volume_mean"] = float(SPECIMEN_TYPES[_t]["daily_volume_mean"]) + _n / 365.0
+def _merge_urine_with_uofu(spec_key: str, arup_cfg_key: str, uofu_cfg_key: str):
+    arup = loaded_data[arup_cfg_key]
+    uofu = loaded_data[uofu_cfg_key]
+
+    v_arup = float(arup["daily_volume_mean"])
+    v_uofu = float(uofu["daily_volume_mean"])
+    v_tot = v_arup + v_uofu
+    if v_tot <= 0:
+        raise ValueError(f"Combined daily_volume_mean <= 0 for {spec_key}")
+    w_a, w_u = v_arup / v_tot, v_uofu / v_tot
+
+    spec = SPECIMEN_TYPES[spec_key]
+    spec["daily_volume_mean"] = v_tot
+
+    # Volume-weight weekday and weekend hourly arrival weights
+    for day_type, w_key in (("weekday", "hourly_weights_weekday"), ("weekend", "hourly_weights_weekend")):
+        merged = [w_a * float(a) + w_u * float(u) for a, u in zip(arup[w_key], uofu[w_key])]
+        s = sum(merged)
+        spec["hourly_arrival_weights"][day_type] = [x / s for x in merged] if s > 0 else merged
+
+    # Volume-weight lab cancellation rate
+    c_a = float(arup["cancellation_metrics"]["lab_cancel_rate_pct"])
+    c_u = float(uofu["cancellation_metrics"]["lab_cancel_rate_pct"])
+    spec["cancel_rate_percent"] = w_a * c_a + w_u * c_u
+
+    # Volume-weight positivity metrics if present in both
+    pm_a = arup.get("positivity_metrics")
+    pm_u = uofu.get("positivity_metrics")
+    if isinstance(pm_a, dict) and isinstance(pm_u, dict):
+        for k in (
+            "positivity_rate",
+            "polymicrobial_rate_given_positive",
+            "second_colony_percent",
+            "third_colony_percent",
+            "four_colony_percent",
+        ):
+            if pm_a.get(k) is not None and pm_u.get(k) is not None:
+                spec[k] = w_a * float(pm_a[k]) + w_u * float(pm_u[k])
+
+        dist_a = pm_a.get("organism_dist_given_positive")
+        dist_u = pm_u.get("organism_dist_given_positive")
+        if isinstance(dist_a, dict) and isinstance(dist_u, dict):
+            all_bins = set(dist_a) | set(dist_u)
+            spec["organism_dist_given_positive"] = {
+                b: w_a * float(dist_a.get(b, 0.0)) + w_u * float(dist_u.get(b, 0.0))
+                for b in all_bins
+            }
+
+
+_merge_urine_with_uofu("Urine_Invasive", "Urine_Inv", "Urine_Inv_UofU")
+_merge_urine_with_uofu("Urine_NonInvasive", "Urine_NonInv", "Urine_NonInv_UofU")
