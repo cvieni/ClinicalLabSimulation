@@ -525,7 +525,7 @@ def main():
     a = ap.parse_args()
 
     if a.make_observed_template:
-        from params_config.specimen_config_d2 import SPECIMEN_TYPES
+        from params_config.specimen_config_d3 import SPECIMEN_TYPES
         pd.DataFrame({"Type": list(SPECIMEN_TYPES), "P50": np.nan, "P95": np.nan}).to_csv(a.make_observed_template, index=False)
         sys.exit(f"Wrote {a.make_observed_template}. Fill P50 and P95 (HOURS, arrival -> final result) and pass it with --observed.")
     if a.observed and Path(a.observed).exists():

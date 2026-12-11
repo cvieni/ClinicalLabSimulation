@@ -1,7 +1,7 @@
 import random
 import numpy as np
 import params_config.params_d3 as p
-from params_config.specimen_config_d2 import resolve_specimen_tuning_value
+from params_config.specimen_config_d3 import resolve_specimen_tuning_value
 from modules.specimen_priority import get_specimen_priority
 from modules.spec_proc_helpers import req_resource, make_pool
 from modules.shift_manager_d2 import get_current_shift_config

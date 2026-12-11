@@ -280,7 +280,7 @@ def review_capacity_check(spec_types: dict, staffing_profile: dict, get_shift_cf
     rho > 1 on a bench = its plates cannot all be read, whatever the priority rules say.
     """
     try:
-        from params_config.specimen_config_d2 import resolve_time_range_override as resolve
+        from params_config.specimen_config_d3 import resolve_time_range_override as resolve
     except Exception:
         resolve = None
     rows = []
@@ -372,7 +372,7 @@ def main():
     r.add_argument("--overrides", type=str, default=None, help="JSON dict of parameter overrides")
     a = ap.parse_args()
 
-    from params_config.specimen_config_d2 import SPECIMEN_TYPES
+    from params_config.specimen_config_d3 import SPECIMEN_TYPES
 
     if a.cmd == "media":
         from params_config.media_config import MEDIA_CONFIG

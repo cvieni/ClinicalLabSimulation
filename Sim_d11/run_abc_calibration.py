@@ -36,7 +36,7 @@ sys.path.insert(0, str(ROOT))
 
 import params_config.params_d3 as p
 from sensitivity_params import PARAMS
-from params_config.specimen_config_d2 import SPECIMEN_TYPES
+from params_config.specimen_config_d3 import SPECIMEN_TYPES
 
 EXCLUDE_DEFAULT = {"Wound_Genital", "Tissue_FNA", "Tissue_genital"}
 # Structural / Model-B-only toggles excluded from continuous Model-A calibration unless explicitly passed via --only

@@ -24,7 +24,7 @@ for grp, items in cfg.items():
         print(f"   {t:20s} n={len(v):6,}   offset days: min {min(v)/1440:6.2f}  median {sorted(v)[len(v)//2]/1440:6.2f}  max {max(v)/1440:6.2f}")
 
 try:
-    from params_config.specimen_config_d2 import SPECIMEN_TYPES
+    from params_config.specimen_config_d3 import SPECIMEN_TYPES
     print("\nSim daily_volume_mean per type (what the generator uses):")
     lis = {}
     if a.raw:

@@ -12,7 +12,7 @@ Resolution order now:
   3. your original rules on spec_cfg["specimen_type"] (kept as a fallback)
   4. SPEC_PRIORITY_MAP.get("default", 99)
 """
-from params_config.specimen_config_d2 import SPEC_PRIORITY_MAP
+from params_config.specimen_config_d3 import SPEC_PRIORITY_MAP
 
 
 def draw_priority_category(spec_cfg, rng=None):

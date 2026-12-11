@@ -266,7 +266,7 @@ def normalize_specimen_key(specimen_type):
 
 def apply_specimen_shift_tuning(specimen_type, shift_label, tuning_key, value):
     """Persist a specimen-type and shift-specific override for later simulation processing."""
-    from params_config.specimen_config_d2 import SPECIMEN_TYPES
+    from params_config.specimen_config_d3 import SPECIMEN_TYPES
 
     specimen_type = normalize_specimen_key(specimen_type)
     if specimen_type not in SPECIMEN_TYPES:

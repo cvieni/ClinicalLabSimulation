@@ -36,7 +36,7 @@ import pandas as pd
 import params_config.params_d3 as p
 from OpSim_Media_d6_CLI_only import build_baseline_policy, load_monthly_observed_data, run_monthly_validation
 from modules.MonteCarlo.MCvalidation import validate_tat_distributions
-from params_config.specimen_config_d2 import SPECIMEN_TYPES, apply_specimen_shift_tuning, clear_specimen_shift_tuning
+from params_config.specimen_config_d3 import SPECIMEN_TYPES, apply_specimen_shift_tuning, clear_specimen_shift_tuning
 
 
 # -----------------------------------------------------------------------------

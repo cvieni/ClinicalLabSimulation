@@ -31,7 +31,7 @@ import random
 import simpy
 
 import params_config.params_d3 as p
-import params_config.specimen_config_d2 as scfg
+import params_config.specimen_config_d3 as scfg
 from modules.specimen_priority import get_specimen_priority
 
 

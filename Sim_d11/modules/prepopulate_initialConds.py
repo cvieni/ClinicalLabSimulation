@@ -1,6 +1,6 @@
 import json
 
-from params_config.specimen_config_d2 import SPECIMEN_TYPES
+from params_config.specimen_config_d3 import SPECIMEN_TYPES
 from params_config import event_name as EV
 from modules.specimen_priority import get_specimen_priority
 from modules.accession_priority import stat_cutoff

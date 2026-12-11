@@ -18,7 +18,7 @@ from params_config import event_name as EV
 
 # Centralized parameters file which has the adjustable variables
 import params_config.params_d3 as p
-from params_config.specimen_config_d2 import SPECIMEN_TYPES, resolve_specimen_tuning_value, resolve_time_range_override
+from params_config.specimen_config_d3 import SPECIMEN_TYPES, resolve_specimen_tuning_value, resolve_time_range_override
 
 from modules.RNG_calculation import SpecRng as _SpecRng
 
@@ -63,41 +63,6 @@ def _tuned(env, spec_cfg, key):
     """Specimen/shift tuning-matrix override if present, else p.<key> (fails loudly)."""
     v = resolve_specimen_tuning_value(spec_cfg, key, sim_minutes=env.now)
     return float(getattr(p, key) if v is None else v)
-
-# Computing Per-Day Conditional Positivity (_cond_pos_probs, lines 66–81)
-#   Because a plate can only be tested on Day 2 if it survived Day 1 as negative,
-#  the code converts your marginal read_weights (e.g., [0.60, 0.25, 0.15] for Bone_Cx with positivity_rate = 0.24) 
-# into conditional probabilities $p_k = P(\text{positive at read } k \mid \text{negative through read } k-1)$:
-# Read 1 (24 h): $0.24 \times 0.60 = 14.4\%$ of all arrivals flag positive.Read 2 (48 h): $0.24 \times 0.25 = 6.0\%$ of all arrivals
-#  flag positive ($6.0\% / 85.6\% \approx 7.01\%$ of surviving plates).Read 3 (72 h): $0.24 \times 0.15 = 3.6\%$ of all arrivals
-#  flag positive ($3.6\% / 79.6\% \approx 4.52\%$ of surviving plates).Reads 4 & 5 (96 h, 120 h):
-#  Since read_weights only has 3 entries, cond_probs has length 3 (len(cond_probs) == 3). (Note: see the small edge case on Reads 4 & 5 below!)
-def _cond_pos_probs(spec_cfg):
-    """Return conditional positivity probabilities [p_1, p_2, ...] across scheduled plate reads
-    such that overall P(ever positive) == spec_cfg['positivity_rate']."""
-    total_p = float(spec_cfg.get("positivity_rate", 0.0))
-    sched = spec_cfg.get("plate_read_schedule", {})
-    weights = list(sched.get("read_weights", [1.0]))
-    w_sum = sum(weights) or 1.0
-    norm_w = [w / w_sum for w in weights]
-
-    cond_probs = []
-    surviving_neg = 1.0
-    for w in norm_w:
-        marginal = total_p * w
-        p_cond = min(1.0, marginal / max(surviving_neg, 1e-9))
-        cond_probs.append(p_cond)
-        surviving_neg *= (1.0 - p_cond)
-    return cond_probs
-
-
-# def _get_specimen_flags(spec_type, spec_cfg):
-#     return {
-#         "is_blood_culture": spec_type.upper().startswith("BCX") or spec_cfg.get("is_blood_culture", False),
-#         "is_body_fluid": spec_type.upper().startswith("BODYFLUID") or spec_cfg.get("is_BodyFluid", False),
-#         "is_stool_culture": spec_type.upper().startswith("STOOL") or spec_cfg.get("is_stool", False),
-#         "is_urine_culture": spec_type.upper().startswith("URINE") or spec_cfg.get("is_urine", False),
-#     }
 
 # Cache specimen flags to improve speed
 _SPECIMEN_FLAGS_CACHE: dict = {}
@@ -202,6 +167,31 @@ def _sample_incubation_minutes(env, spec_cfg, rng, kind):
         p.incubation_max_hours * 60.0,
     )
 
+# Computing Per-Day Conditional Positivity (_cond_pos_probs, lines 66–81)
+#   Because a plate can only be tested on Day 2 if it survived Day 1 as negative,
+#  the code converts your marginal read_weights (e.g., [0.60, 0.25, 0.15] for Bone_Cx with positivity_rate = 0.24) 
+# into conditional probabilities $p_k = P(\text{positive at read } k \mid \text{negative through read } k-1)$:
+# Read 1 (24 h): $0.24 \times 0.60 = 14.4\%$ of all arrivals flag positive.Read 2 (48 h): $0.24 \times 0.25 = 6.0\%$ of all arrivals
+#  flag positive ($6.0\% / 85.6\% \approx 7.01\%$ of surviving plates).Read 3 (72 h): $0.24 \times 0.15 = 3.6\%$ of all arrivals
+#  flag positive ($3.6\% / 79.6\% \approx 4.52\%$ of surviving plates).Reads 4 & 5 (96 h, 120 h):
+#  Since read_weights only has 3 entries, cond_probs has length 3 (len(cond_probs) == 3). (Note: see the small edge case on Reads 4 & 5 below!)
+def _cond_pos_probs(spec_cfg):
+    """Conditional positivity probabilities [p_1, p_2, ...] across scheduled plate reads
+    so overall P(ever positive) == spec_cfg['positivity_rate']."""
+    total_p = float(spec_cfg.get("positivity_rate", 0.0))
+    sched = spec_cfg.get("plate_read_schedule", {})
+    weights = list(sched.get("read_weights", [1.0]))
+    w_sum = sum(weights) or 1.0
+    norm_w = [w / w_sum for w in weights]
+
+    cond_probs = []
+    surviving_neg = 1.0
+    for w in norm_w:
+        marginal = total_p * w
+        p_cond = min(1.0, marginal / max(surviving_neg, 1e-9))
+        cond_probs.append(p_cond)
+        surviving_neg *= (1.0 - p_cond)
+    return cond_probs
 
 # ==================================================================================
 # Positivity -> organisms -> repeat workup (each parameter is used exactly once)
@@ -541,10 +531,9 @@ def _specimen_workflow(env, spec_id, spec_type, resources, inventory, tracker,
 
     was_reincubated = False
     positive_specimen = False
-    n_reads_done = 0
+    # n_reads_done = 0
 
     if is_blood_culture or is_body_fluid:
-        # Bottle-based specimens were already gated by Bactec positivity
         with req_resource(tech_resource, spec_priority) as req:
             yield req
             note_processor(env, spec_id, spec_type, req, tech_resource)
@@ -561,14 +550,12 @@ def _specimen_workflow(env, spec_id, spec_type, resources, inventory, tracker,
                 tracker.log_event(spec_id, spec_type, EV.EVALUATE_BLOOD_SUBCULTURE, env.now)
                 yield env.timeout(rng.py.uniform(p.min_subcultEval_time, p.max_subcultEval_time))
         positive_specimen = True
-        n_reads_done = 1
     else:
-        # Direct-plated specimens: automated WASP imaging runs continuously while incubated,
-        # and techs perform scheduled reads at defined slots across Day 1, Day 2, Day 3+.
+        # All plated specimens (manual-streaked or WASP-streaked) are incubated in the WASP
+        # automated imaging system; techs read them at scheduled slots across Day 1, Day 2, Day 3+.
         sched = spec_cfg.get("plate_read_schedule", {"read_hours": [24], "read_weights": [1.0]})
         read_hours = list(sched.get("read_hours", [24]))
         cond_probs = _cond_pos_probs(spec_cfg)
-        plated_at = env.now  # reference anchor after primary incubation; subsequent checkpoints measure from arrival
         uses_incubator = spec_cfg.get("primary_incubation", {}).get("incubator", True)
 
         for read_idx, target_hr in enumerate(read_hours):
@@ -587,7 +574,6 @@ def _specimen_workflow(env, spec_id, spec_type, resources, inventory, tracker,
                         tracker.log_event(spec_id, spec_type, EV.EXTENDED_REINCUBATION, env.now)
                         yield env.timeout(hold_mins)
 
-            # Tech review at scheduled read slot
             with req_resource(tech_resource, spec_priority) as req:
                 yield req
                 note_processor(env, spec_id, spec_type, req, tech_resource)
@@ -597,14 +583,12 @@ def _specimen_workflow(env, spec_id, spec_type, resources, inventory, tracker,
                     default_range=spec_cfg.get("tech_review_range") or (p.min_tech_review_sub, p.max_tech_review_sub))
                 min_time, max_time = override_range if override_range is not None else (p.min_tech_review_sub, p.max_tech_review_sub)
                 yield env.timeout(rng.py.uniform(min_time, max_time))
-            n_reads_done += 1
 
-            # Conditional coin flip for positivity at this scheduled read
             if rng.py.random() < cond_probs[read_idx]:
                 positive_specimen = True
                 break
 
-        # Optional extended incubator hold (e.g., 14-day fungal/AFB/anaerobe hold on negative Tissue/Bone)
+        # Optional extended incubator hold (e.g., 14-day hold on negative Tissue/Bone)
         if not positive_specimen:
             ext_frac = float(sched.get("extended_fraction", 0.0))
             if ext_frac > 0.0 and rng.py.random() < ext_frac:

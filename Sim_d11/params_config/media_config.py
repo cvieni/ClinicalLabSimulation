@@ -59,61 +59,24 @@ ESTIMATE_ANCHOR_PER_PLATE = 23.71 / 10   # Blood agar: Hardy A10, $23.71 per 10
 
 
 # ---- Raw inputs: pack_size + pack_price (None = no public price found) -----------------------
-_RAW_PRICING = {
-    # "Blood_Agar":     {"pack_size": 10, "pack_price": 23.71, "source": "fisher_ca", "note": "Hardy A10; page is .ca, currency not shown"}, # 23.71 canadian dollars ~16.58 USD (12/9/26) 
-    "Blood_Agar":     {"pack_size": 10, "pack_price": 16.58, "source": "fisher_ca", "note": "Hardy A10; page is .ca, currency not shown"}, # 23.71 canadian dollars ~16.58 USD (12/9/26) 
-    "MacConkey":      {"pack_size": 10, "pack_price": 15.95, "source": "medex",     "note": "Hardy G35; Cenmed lists 24.48"},
-    "Chocolate_Agar": {"pack_size": 10, "pack_price": None,  "source": "hardy",     "note": "Hardy E14, price hidden"},
-    "CNA_Agar":       {"pack_size": 10, "pack_price": None,  "source": "hardy",     "note": "Columbia CNA w/ 5% SB"},
-    "ChromeAgar":     {"pack_size": 10, "pack_price": None,  "source": "hardy",     "note": "HardyCHROM line"},
-    "GN_Broth":       {"pack_size": 10, "pack_price": None,  "source": "none",      "note": "tube/broth, no listing checked"},
-    "ThayerMartin":   {"pack_size": 10, "pack_price": None,  "source": "hardy",     "note": "Fisher 23-001-732, price hidden"},
-    "CT-SMAC":        {"pack_size": 10, "pack_price": None,  "source": "hardy",     "note": "price hidden"},
-    "HE_Agar":        {"pack_size": 10, "pack_price": None,  "source": "hardy",     "note": "price hidden"},
-    "Campy_CVA":      {"pack_size": 10, "pack_price": None,  "source": "none",      "note": "no listing checked"},
-    "BCSA_Agar":      {"pack_size": 10, "pack_price": None,  "source": "hardy",     "note": "price hidden"},
-    "TCBS":           {"pack_size": 10, "pack_price": None,  "source": "hardy",     "note": "Fisher 23-001-813 / Hardy G55, price hidden"},
-    "MTM":            {"pack_size": 10, "pack_price": None,  "source": "hardy",     "note": "same product family as ThayerMartin"},
-    "Aerobe_Blood_culture_bottles":  {"pack_size": 50, "pack_price": 303.09, "source": "tiger"},
-    "Anerobe_Blood_culture_bottles": {"pack_size": 50, "pack_price": 303.09, "source": "tiger"},  # same listing page; confirm anaerobic SKU price
-}
-
-# Used only where basis == "estimate" (your original relative multipliers vs. SBA = 1.0)
-FALLBACK_COST_MULTIPLIERS = {
-    "Blood_Agar": 1.0, "Chocolate_Agar": 1.2, 
-    "MacConkey": 1.0, "CNA_Agar": 1.3,
-    "ChromeAgar": 2.5, "GN_Broth": 1.5,
-    "ThayerMartin": 2.0, "CT-SMAC": 2.2,
-    "HE_Agar": 1.4, "Campy_CVA": 2.0, 
-    "BCSA_Agar": 2.5, "TCBS": 1.8, 
-    "MTM": 2.0,
-    "Aerobe_Blood_culture_bottles": 3.0, "Anerobe_Blood_culture_bottles": 3.0,
-}
-
-
-def _build_media_pricing() -> dict:
-    table = {}
-    for media, raw in _RAW_PRICING.items():
-        if raw["pack_price"] is not None:
-            per_plate, basis = raw["pack_price"] / raw["pack_size"], "catalog"
-        else:
-            per_plate, basis = ESTIMATE_ANCHOR_PER_PLATE * FALLBACK_COST_MULTIPLIERS[media], "estimate"
-        src = PRICE_SOURCES[raw["source"]]
-        table[media] = {
-            "price_per_100":   round(per_plate * 100, 2),
-            "price_per_plate": round(per_plate, 4),
-            "company":         src["company"],
-            "source_url":      src["url"],
-            "basis":           basis,
-        }
-    return table
-
-
-MEDIA_PRICING = _build_media_pricing()
-
-def _cost(media: str) -> float:
-    return MEDIA_PRICING[media]["price_per_plate"]
-
+# _RAW_PRICING = {
+#     # "Blood_Agar":     {"pack_size": 10, "pack_price": 23.71, "source": "fisher_ca", "note": "Hardy A10; page is .ca, currency not shown"}, # 23.71 canadian dollars ~16.58 USD (12/9/26) 
+#     "Blood_Agar":     {"pack_size": 10, "pack_price": 16.58, "source": "fisher_ca", "note": "Hardy A10; page is .ca, currency not shown"}, # 23.71 canadian dollars ~16.58 USD (12/9/26) 
+#     "MacConkey":      {"pack_size": 10, "pack_price": 15.95, "source": "medex",     "note": "Hardy G35; Cenmed lists 24.48"},
+#     "Chocolate_Agar": {"pack_size": 10, "pack_price": None,  "source": "hardy",     "note": "Hardy E14, price hidden"},
+#     "CNA_Agar":       {"pack_size": 10, "pack_price": None,  "source": "hardy",     "note": "Columbia CNA w/ 5% SB"},
+#     "ChromeAgar":     {"pack_size": 10, "pack_price": None,  "source": "hardy",     "note": "HardyCHROM line"},
+#     "GN_Broth":       {"pack_size": 10, "pack_price": None,  "source": "none",      "note": "tube/broth, no listing checked"},
+#     "ThayerMartin":   {"pack_size": 10, "pack_price": None,  "source": "hardy",     "note": "Fisher 23-001-732, price hidden"},
+#     "CT-SMAC":        {"pack_size": 10, "pack_price": None,  "source": "hardy",     "note": "price hidden"},
+#     "HE_Agar":        {"pack_size": 10, "pack_price": None,  "source": "hardy",     "note": "price hidden"},
+#     "Campy_CVA":      {"pack_size": 10, "pack_price": None,  "source": "none",      "note": "no listing checked"},
+#     "BCSA_Agar":      {"pack_size": 10, "pack_price": None,  "source": "hardy",     "note": "price hidden"},
+#     "TCBS":           {"pack_size": 10, "pack_price": None,  "source": "hardy",     "note": "Fisher 23-001-813 / Hardy G55, price hidden"},
+#     "MTM":            {"pack_size": 10, "pack_price": None,  "source": "hardy",     "note": "same product family as ThayerMartin"},
+#     "Aerobe_Blood_culture_bottles":  {"pack_size": 50, "pack_price": 303.09, "source": "tiger"},
+#     "Anerobe_Blood_culture_bottles": {"pack_size": 50, "pack_price": 303.09, "source": "tiger"},  # same listing page; confirm anaerobic SKU price
+# }
 
 # real_world_media_orders = {
 #     "Blood_Agar":     {"minimum_order_qnty": 80, "plates_per_order": 67, "order_frequency": 7},
@@ -128,84 +91,65 @@ def _cost(media: str) -> float:
 # }
 
 
-real_world_media_orders = {
-    "Blood_Agar":     {"minimum_order_qnty": 920, "plates_per_order": 10, "order_frequency": 7},
-    "MacConkey":      {"minimum_order_qnty": 165, "plates_per_order": 10, "order_frequency": 7},
-    "CNA_Agar":       {"minimum_order_qnty": 160, "plates_per_order": 10, "order_frequency": 30},
-    "Chocolate_Agar": {"minimum_order_qnty": 120, "plates_per_order": 10, "order_frequency": 30},
-    "ThayerMartin":   {"minimum_order_qnty": 6,   "plates_per_order": 10, "order_frequency": None},
-    "ChromeAgar":     {"minimum_order_qnty": 100, "plates_per_order": 10, "order_frequency": None},
-    "GN_Broth":       {"minimum_order_qnty": 30, "plates_per_order": 10, "order_frequency": None},
-    "CT-SMAC":        {"minimum_order_qnty": 600, "plates_per_order": 10, "order_frequency": None},
-    "TCBS":           {"minimum_order_qnty": 4,  "plates_per_order": 10, "order_frequency": None},
+# ROP: Re-order point
+# Shelf == shelf life
+# Initial -- start of sim value
+# Freq == order frequency
+# Order Quantitiy == # of units * per unit
+
+_MEDIA_SPECS = {
+    "Blood_Agar":                    {"pack": 10, "pack_price": 16.58,  "source": "fisher_ca", "cost_mult": 1.0, "shelf": 90,  "rop": 400, "initial": 2200, "units": 140, "per_unit": 10, "freq": 7},
+    "Chocolate_Agar":                {"pack": 10, "pack_price": None,   "source": "hardy",     "cost_mult": 1.2, "shelf": 60,  "rop": 200,  "initial": 1800,  "units": 130,  "per_unit": 10, "freq": 30},
+    "MacConkey":                     {"pack": 10, "pack_price": 15.95,  "source": "medex",     "cost_mult": 1.0, "shelf": 60,  "rop": 120,  "initial": 600,  "units": 30,  "per_unit": 10, "freq": 7},
+    "CNA_Agar":                      {"pack": 10, "pack_price": None,   "source": "hardy",     "cost_mult": 1.3, "shelf": 60,  "rop": 150,  "initial": 1200,  "units": 90,  "per_unit": 10, "freq": 30},
+    "ChromeAgar":                    {"pack": 10, "pack_price": None,   "source": "hardy",     "cost_mult": 2.5, "shelf": 60,  "rop": 550,  "initial": 1500,  "units": 120,  "per_unit": 10, "freq": None},
+    "GN_Broth":                      {"pack": 10, "pack_price": None,   "source": "none",      "cost_mult": 1.5, "shelf": 150, "rop": 50,  "initial": 250,  "units": 15,   "per_unit": 10, "freq": None},
+    "ThayerMartin":                  {"pack": 10, "pack_price": None,   "source": "hardy",     "cost_mult": 2.0, "shelf": 60,  "rop": 10,   "initial": 40,   "units": 2,    "per_unit": 10, "freq": None},
+    "CT-SMAC":                       {"pack": 10, "pack_price": None,   "source": "hardy",     "cost_mult": 2.2, "shelf": 30,  "rop": 30,  "initial": 150,  "units": 6,  "per_unit": 10, "freq": None},
+    "HE_Agar":                       {"pack": 10, "pack_price": None,   "source": "hardy",     "cost_mult": 1.4, "shelf": 30,  "rop": 30,   "initial": 150,  "units": 10,  "per_unit": 10, "freq": None},
+    "Campy_CVA":                     {"pack": 10, "pack_price": None,   "source": "none",      "cost_mult": 2.0, "shelf": 30,  "rop": 30,   "initial": 150,  "units": 10,  "per_unit": 10, "freq": None},
+    "BCSA_Agar":                     {"pack": 10, "pack_price": None,   "source": "hardy",     "cost_mult": 2.5, "shelf": 30,  "rop": 10,   "initial": 40,   "units": 2,   "per_unit": 10, "freq": None},
+    "TCBS":                          {"pack": 10, "pack_price": None,   "source": "hardy",     "cost_mult": 1.8, "shelf": 90,  "rop": 50,    "initial": 100,   "units": 4,    "per_unit": 10, "freq": None},
+    "MTM":                           {"pack": 10, "pack_price": None,   "source": "hardy",     "cost_mult": 2.0, "shelf": 30,  "rop": 50,    "initial": 100,   "units": 5,    "per_unit": 10, "freq": None},
+    
+    "Aerobe_Blood_culture_bottles":  {"pack": 50, "pack_price": 303.09, "source": "tiger",     "cost_mult": 3.0, "shelf": 30,  "rop": 350,  "initial": 1000,  "units": 15,   "per_unit": 50, "freq": None},
+    "Anerobe_Blood_culture_bottles": {"pack": 50, "pack_price": 303.09, "source": "tiger",     "cost_mult": 3.0, "shelf": 30,  "rop": 350,   "initial": 1000,  "units": 15,   "per_unit": 50, "freq": None},
 }
 
-# base_media_config = {
-#     "Blood_Agar":      {"cost": 1.0, "shelf_life": 90, "reorder_point": 9600, "order_qty": 13500, "initial": 16400},
-#     "Chocolate_Agar":  {"cost": 1.0, "shelf_life": 60, "reorder_point": 5400, "order_qty": 7500,  "initial": 9200},
-#     "MacConkey":       {"cost": 1.0, "shelf_life": 60, "reorder_point": 5400, "order_qty": 7500,  "initial": 9200},
-#     "CNA_Agar":        {"cost": 1.0, "shelf_life": 60, "reorder_point": 4000, "order_qty": 5600,  "initial": 6800},
-#     "ChromeAgar":      {"cost": 2.0, "shelf_life": 60, "reorder_point": 3220, "order_qty": 56,  "initial": 5470},
-#     "GN_Broth":        {"cost": 1.0, "shelf_life": 150, "reorder_point": 1500,  "order_qty": 1000,   "initial": 2500}, # fastidious organism broth
-#     "ThayerMartin":    {"cost": 1.0, "shelf_life": 60, "reorder_point": 120,   "order_qty": 100,    "initial": 200},
-#     "CT-SMAC":         {"cost": 1.0, "shelf_life": 30, "reorder_point": 1000, "order_qty": 1000,  "initial": 1200},
-#     # "FastidiousBroth": {"cost": 1.0, "shelf_life": 150, "reorder_point": 420,  "order_qty": 195,  "initial": 710},
-
-#     "HE_Agar":         {"cost": 1.0, "shelf_life": 30, "reorder_point": 9000, "order_qty": 1100,  "initial": 1500},
-#     "Campy_CVA":       {"cost": 1.0, "shelf_life": 30, "reorder_point": 900, "order_qty": 1100,  "initial": 1500},
-#     "BCSA_Agar":       {"cost": 1.0, "shelf_life": 30, "reorder_point": 100, "order_qty": 100,  "initial": 200},
-#     "TCBS":            {"cost": 1.0, "shelf_life": 90, "reorder_point": 50, "order_qty": 50,  "initial": 100},
-#     "MTM":             {"cost": 1.0, "shelf_life": 30, "reorder_point": 50,  "order_qty": 50,   "initial": 100},
-#     # "IMA":             {"cost": 1.0, "shelf_life": 20, "reorder_point": 10,   "order_qty": 10,    "initial": 15},
-
-#     "Aerobe_Blood_culture_bottles": {"cost": 1.0, "shelf_life": 30, "reorder_point": 1500, "order_qty": 3000, "initial": 5000,},
-#     "Anerobe_Blood_culture_bottles": {"cost": 1.0, "shelf_life": 30, "reorder_point": 500, "order_qty": 3000, "initial": 2500,},
-
-# }
-
-base_media_config = {
-    "Blood_Agar":      {"cost": _cost("Blood_Agar"),     "shelf_life": 90, "reorder_point": 9600, "order_qty": 13500, "initial": 16400},
-    "Chocolate_Agar":  {"cost": _cost("Chocolate_Agar"), "shelf_life": 60, "reorder_point": 5400, "order_qty": 7500,  "initial": 9200},
-    "MacConkey":       {"cost": _cost("MacConkey"),      "shelf_life": 60, "reorder_point": 5400, "order_qty": 7500,  "initial": 9200},
-    "CNA_Agar":        {"cost": _cost("CNA_Agar"),       "shelf_life": 60, "reorder_point": 4000, "order_qty": 5600,  "initial": 6800},
-    "ChromeAgar":      {"cost": _cost("ChromeAgar"),     "shelf_life": 60, "reorder_point": 3220, "order_qty": 900,  "initial": 5470},
-    "GN_Broth":        {"cost": _cost("GN_Broth"),       "shelf_life": 150, "reorder_point": 1500,  "order_qty": 1000,   "initial": 2500}, # fastidious organism broth
-    "ThayerMartin":    {"cost": _cost("ThayerMartin"),   "shelf_life": 60, "reorder_point": 120,   "order_qty": 100,    "initial": 200},
-    "CT-SMAC":         {"cost": _cost("CT-SMAC"),        "shelf_life": 30, "reorder_point": 1000, "order_qty": 1000,  "initial": 1200},
-
-    "HE_Agar":         {"cost": _cost("HE_Agar"),        "shelf_life": 30, "reorder_point": 900, "order_qty": 1100,  "initial": 1500},
-    "Campy_CVA":       {"cost": _cost("Campy_CVA"),      "shelf_life": 30, "reorder_point": 900, "order_qty": 1100,  "initial": 1500},
-    "BCSA_Agar":       {"cost": _cost("BCSA_Agar"),      "shelf_life": 30, "reorder_point": 100, "order_qty": 100,  "initial": 200},
-    "TCBS":            {"cost": _cost("TCBS"),           "shelf_life": 90, "reorder_point": 50, "order_qty": 50,  "initial": 100},
-    "MTM":             {"cost": _cost("MTM"),            "shelf_life": 30, "reorder_point": 50,  "order_qty": 50,   "initial": 100},
-
-    "Aerobe_Blood_culture_bottles": {"cost": _cost("Aerobe_Blood_culture_bottles"), "shelf_life": 30, "reorder_point": 1500, "order_qty": 3000, "initial": 5000,},
-    "Anerobe_Blood_culture_bottles": {"cost": _cost("Anerobe_Blood_culture_bottles"), "shelf_life": 30, "reorder_point": 500, "order_qty": 3000, "initial": 2500,},
-
-}
-
-_NO_ORDER_INFO = {"minimum_order_qnty": None, "plates_per_order": None, "order_frequency": None}
+# cost_mult: Used only where basis == "estimate" (your original relative multipliers vs. SBA = 1.0)
 
 
-def _build_media_config() -> dict:
-    cfg = {}
-    for media, details in base_media_config.items():
-        info = {**_NO_ORDER_INFO, **real_world_media_orders.get(media, {})}
-        units = info.get("standing_units") or info["minimum_order_qnty"]
-        plates_per_unit = info["plates_per_order"]
-        order_qty = units * plates_per_unit if units is not None and plates_per_unit is not None else details["order_qty"]
-        freq = info["order_frequency"]
-        cfg[media] = {
-            **details,
-            "cost": float(details["cost"]),   # USD per plate/bottle, straight from MEDIA_PRICING
+def _build_all_media() -> tuple[dict, dict]:
+    pricing, config = {}, {}
+    for media, s in _MEDIA_SPECS.items():
+        pack_size, pack_price = s["pack"], s["pack_price"]
+        if pack_price is not None:
+            per_plate, basis = pack_price / pack_size, "catalog"
+        else:
+            per_plate, basis = ESTIMATE_ANCHOR_PER_PLATE * s["cost_mult"], "estimate"
+
+        src = PRICE_SOURCES[s["source"]]
+        pricing[media] = {
+            "price_per_100": round(per_plate * 100, 2),
+            "price_per_plate": round(per_plate, 4),
+            "company": src["company"],
+            "source_url": src["url"],
+            "basis": basis,
+        }
+
+        order_qty = s["units"] * s["per_unit"]
+        freq = s["freq"]
+        config[media] = {
+            "cost": float(round(per_plate, 4)),
+            "shelf_life": s["shelf"],
+            "reorder_point": s["rop"],
             "order_qty": order_qty,
-            # BOTH mechanisms stay active: the shortage trigger is no longer switched off by a standing order.
-            "reorder_point": details.get("reorder_point"),
+            "initial": s["initial"],
             "order_frequency": freq,
             "standing_order_qty": order_qty if freq else None,
             "standing_order_interval_days": freq,
         }
-    return cfg
+    return pricing, config
 
 
-MEDIA_CONFIG = _build_media_config()
+MEDIA_PRICING, MEDIA_CONFIG = _build_all_media()

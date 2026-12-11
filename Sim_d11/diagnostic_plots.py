@@ -136,7 +136,7 @@ def plot_review_wait_by_day(df: pd.DataFrame, out: Path):
 # ---------------------------------------------------------------- 4. capacity (config only)
 def plot_review_capacity(out: Path):
     import params_config.params_d3 as p
-    from params_config.specimen_config_d2 import SPECIMEN_TYPES
+    from params_config.specimen_config_d3 import SPECIMEN_TYPES
     from params_config.staffing_config import SHIFT_STAFFING_PROFILE
     from modules.shift_manager_d2 import get_current_shift_config
     o = AD.review_capacity_check(SPECIMEN_TYPES, SHIFT_STAFFING_PROFILE, get_current_shift_config,
@@ -167,7 +167,7 @@ def plot_review_capacity(out: Path):
 
 # ---------------------------------------------------------------- 5. accession vs LIS
 def plot_accession(df: pd.DataFrame, out: Path):
-    from params_config.specimen_config_d2 import SPECIMEN_TYPES
+    from params_config.specimen_config_d3 import SPECIMEN_TYPES
     t = AD.accession_time_check(df, SPECIMEN_TYPES).set_index("type")
     x = np.arange(len(t))
     fig, axes = plt.subplots(1, 2, figsize=(13, 5))
@@ -268,7 +268,7 @@ def main():
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
 
-    from params_config.specimen_config_d2 import SPECIMEN_TYPES
+    from params_config.specimen_config_d3 import SPECIMEN_TYPES
     if a.stat_fraction is not None:
         for cfg in SPECIMEN_TYPES.values():
             cfg["stat_fraction"] = a.stat_fraction

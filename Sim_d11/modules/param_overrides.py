@@ -12,7 +12,7 @@ import copy
 from contextlib import contextmanager
 
 import params_config.params_d3 as p
-import params_config.specimen_config_d2 as spec_cfg_module
+import params_config.specimen_config_d3 as spec_cfg_module
 
 
 def _normalise(name: str) -> str:
@@ -63,7 +63,7 @@ def scoped_overrides(overrides=None):
         return
 
     validate_overrides(overrides)
-    from params_config.specimen_config_d2 import apply_specimen_shift_tuning
+    from params_config.specimen_config_d3 import apply_specimen_shift_tuning
 
     saved_attrs = {}
     saved_cfg = _snapshot_spec_config()

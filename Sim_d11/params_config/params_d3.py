@@ -438,9 +438,9 @@ multiple_organism_rate = 0.40      # Y: proportion of positive specimens with >1
 # # =================================================================================
 
 # # workup_required_rate = 0.30        # Z: proportion of positive / multi-organism samples that need repeat workup
-# monomicrobial_additional_workup_rate = 0.15  # positive monomicrobial specimens that still need a follow-up workup
-# polymicrobial_workup_required_rate = 0.25    # positive polymicrobial specimens that require additional workup
-# polymicrobial_all_organisms_worked_rate = 0.65  # fraction of polymicrobial workups that plate all organisms, not just a subset
+monomicrobial_additional_workup_rate = 0.15  # positive monomicrobial specimens that still need a follow-up workup
+polymicrobial_workup_required_rate = 0.25    # positive polymicrobial specimens that require additional workup
+polymicrobial_all_organisms_worked_rate = 0.65  # fraction of polymicrobial workups that plate all organisms, not just a subset
 
 # # Legacy distributional probabilities retained for compatibility with the existing specimen workflow. 
 # # They are interpreted as the underlying distribution driving the above three-stage calibration layer.

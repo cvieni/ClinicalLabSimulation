@@ -17,7 +17,7 @@ import params_config.params_d3 as p
 # Dictionaries
 from params_config.config_d2 import Instrument_resources
 from params_config.media_config import MEDIA_CONFIG
-from params_config.specimen_config_d2 import SPECIMEN_TYPES
+from params_config.specimen_config_d3 import SPECIMEN_TYPES
 from params_config.staffing_config import SHIFT_STAFFING_PROFILE
 from params_config.staffing_config import SHIFT_STAFFING_PROFILE, STAFFING_COSTS_PROFILE
 from params_config.biochem_config import BIOCHEM_COSTS, MALDI_COST_PER_RUN , AST_COST_PER_RUN

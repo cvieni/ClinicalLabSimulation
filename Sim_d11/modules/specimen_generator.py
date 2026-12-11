@@ -1,7 +1,7 @@
 import random
 
 # Dictionaries
-from params_config.specimen_config_d2 import SPECIMEN_TYPES
+from params_config.specimen_config_d3 import SPECIMEN_TYPES
 from modules.specimen_process_d5 import specimen_process
 import params_config.params_d3 as p
 from modules.scenario_volume import apply_volume_scenario
