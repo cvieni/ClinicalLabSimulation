@@ -148,7 +148,7 @@ def process_manual_plating(env, spec_id, spec_type, spec_cfg, resources, invento
         return False
 
     # Dynamic allocation: Grab whichever bench (Plating vs Accession) is less backed up
-    plating_tech = get_least_busy_tech_accession(resources, primary_key="tech_plating", fallback_key="tech_accession")
+    plating_tech = get_least_busy_tech_accession(resources, primary_key="tech_plating", fallback_key="tech_float_accession")
     with req_resource(plating_tech, spec_priority) as req:
         yield req
 

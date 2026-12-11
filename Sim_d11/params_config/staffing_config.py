@@ -20,7 +20,7 @@ SHIFT_STAFFING_PROFILE = {
                             "tech_supervisor": 0,
                             "plating_capacity": 3},
         "Shift_3_Night":   {"hours": (23, 7),
-                            "tech_accession": 6, "tech_plating": 0, "tech_float_accession": 4, 
+                            "tech_accession": 6, "tech_plating": 1, "tech_float_accession": 4, 
                             "tech_blood": 1, "tech_urine": 1,
                             "tech_float_newroutine": 2, "tech_new": 0, 
                             "tech_routine": 0, "tech_stool": 0,  
@@ -44,7 +44,7 @@ SHIFT_STAFFING_PROFILE = {
                             "plating_capacity": 1
                             },
         "Shift_3_Night":   {"hours": (23, 7), 
-                            "tech_accession": 5, "tech_plating": 0, "tech_float_accession": 4, 
+                            "tech_accession": 5, "tech_plating": 1, "tech_float_accession": 4, 
                             "tech_blood": 1, "tech_urine": 1,
                             "tech_float_newroutine": 2, "tech_new": 0, 
                             "tech_routine": 0, "tech_stool": 0,  

@@ -710,7 +710,8 @@ report_48h_final_report_distrib = {
 biochem_tests_enabled = True
 # tech hands-on minutes (min, max)
 min_oxidase_time, max_oxidase_time = 1.0, 2.0
-min_indole_time, max_indole_time = 1.0, 2.0
+min_indole_time, max_indole_time = 0.15, 1.0
+
 min_catalase_time, max_catalase_time = 1.0, 2.0
 min_latex_time, max_latex_time = 2.0, 5.0
 min_tsi_setup_time, max_tsi_setup_time = 2.0, 4.0

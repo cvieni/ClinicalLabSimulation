@@ -361,7 +361,12 @@ def _get_workup_tech(resources, spec_type, is_blood_culture, is_body_fluid, is_u
     if is_urine_culture:
         return resources["tech_urine"]
     if is_stool_culture:
-        return resources["tech_stool"]
+        # return resources["tech_stool"]
+        # If stool tech busy can have help with float technician
+        if resources["tech_stool"].capacity > 0:
+            return resources["tech_stool"]
+        return get_least_busy_tech(resources, "tech_stool", "tech_float_newroutine")
+
     return get_least_busy_tech(resources, "tech_routine", "tech_new")
 
 
@@ -391,9 +396,11 @@ def _handle_direct_plating_path(env, spec_id, spec_type, spec_cfg, rng, resource
         #     yield req
         #     with req_resource(resources["plating_bench"], spec_priority) as p_req:
                 # yield p_req
-        with req_resource(resources["tech_plating"], DAY2_WORKUP_PRIORITY) as req:
+        # with req_resource(resources["tech_plating"], DAY2_WORKUP_PRIORITY) as req:
+        with req_resource(get_least_busy_tech(resources, "tech_plating", "tech_float_accession"), DAY2_WORKUP_PRIORITY) as req:
             yield req
-            with req_resource(resources["plating_bench"], DAY2_WORKUP_PRIORITY) as p_req:
+            # with req_resource(resources["plating_bench"], DAY2_WORKUP_PRIORITY) as p_req:
+            with req_resource(get_least_busy_tech(resources, "tech_plating", "tech_float_accession"), DAY2_WORKUP_PRIORITY) as p_req:
                 yield p_req
 
                 tracker.log_event(spec_id, spec_type, EV.GN_BROTH_SUBCULTURE_START, env.now)

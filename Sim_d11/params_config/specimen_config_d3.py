@@ -159,7 +159,7 @@ SPECIMEN_TYPES = {
     "Urine_NonInvasive": {
         "media_req": {"ChromeAgar": 1, "Blood_Agar": 1},
         "accession_touch_time_min": 0.5, "accession_touch_time_max": 2.5,
-        "plating_time_range": (0.1, typical_max_plating_time), "tech_review_range": (0.4, 2.5), "initial_vol": 100,
+        "plating_time_range": (0.1, typical_max_plating_time), "tech_review_range": (0.25, 1.5), "initial_vol": 100,
     },
     # ------------------------------------------
     # Per SOP: MICRO-PLATING-001A ---------------------------
@@ -336,11 +336,15 @@ PLATE_READ_SCHEDULE_BY_TYPE = {
     "Wound_Genital":     {"read_hours": [18, 30, 48, 72, 96, 120],       "read_weights": [0.50, 0.25, 0.15, 0.07, 0.02, 0.01]},
 
     # Respiratory Culture Procedure SOP: MICRO-PROC-001 ---
-    "Respiratory":       {"read_hours": [18, 24, 48, 72],                "read_weights": [0.50, 0.32, 0.15, 0.03]},
-    "Resp_CystFibrosis": {"read_hours": [18, 24, 48, 72],                "read_weights": [0.40, 0.30, 0.20, 0.10]},
+    # "Respiratory":       {"read_hours": [18, 24, 48],                "read_weights": [0.50, 0.32, 0.1]},
+    # "Resp_CystFibrosis": {"read_hours": [18, 24, 48, 72],                "read_weights": [0.40, 0.30, 0.20, 0.10]},
+    "Respiratory":       {"read_hours": [24, 48],     "read_weights": [0.85, 0.15]},
+    "Resp_CystFibrosis": {"read_hours": [24, 48, 72], "read_weights": [0.70, 0.20, 0.10]},
 
-    "Urine_Invasive":    {"read_hours": [18, 24],                        "read_weights": [0.85, 0.15]},
-    "Urine_NonInvasive": {"read_hours": [18, 24],                        "read_weights": [0.90, 0.10]},
+    # "Urine_Invasive":    {"read_hours": [18, 24],                        "read_weights": [0.85, 0.15]},
+    # "Urine_NonInvasive": {"read_hours": [18, 24],                        "read_weights": [0.90, 0.10]},
+    "Urine_Invasive":    {"read_hours": [24, 48],                        "read_weights": [0.85, 0.15]},
+    "Urine_NonInvasive": {"read_hours": [24],                        "read_weights": [1.0]},
 
     # Stool Culture Procedure SOP: MICRO-PROC-058 ---
     "Stool_Ecoli":       {"read_hours": [24, 48],                        "read_weights": [0.85, 0.15]},
@@ -405,16 +409,22 @@ SPECIMEN_TUNING_MATRIX = {
     },
 }
 
-EXTENDED_HOLD_FRAC_BY_TYPE = {
+EXTENDED_HOLD_FALLBACK_BY_TYPE = {
     # Extended hold possible -----
-    "Bone_Cx":           0.1, "Tissue":            0.08,     "Wound":             0.05,
+    "Bone_Cx":           0.15,    "Wound":             0.15,
+    "Tissue":            0.15,    "Tissue_FNA":        0.15,    "Tissue_genital":    0.15,
     # Extended hold NOT possible -----
-    "Tissue_FNA":        0.0,    "Tissue_genital":    0.0,  "Wound_Genital":     0.0,
+      "Wound_Genital":     0.0,
     "BodyFluid":         0.0,    "Respiratory":       0.0,  "Resp_CystFibrosis": 0.0,
     "Urine_Invasive":    0.0,    "Urine_NonInvasive": 0.0,   
     "Stool_Ecoli":       0.0,    "Stool_Campy":       0.0,
     "Stool_Vibrio":      0.0,    "Stool_Yersinia":    0.0,
     }
+
+EXTENDED_HOLD_ELIGIBLE_TYPES = {
+    "Bone_Cx", "BodyFluid", "Wound",
+    "Tissue", "Tissue_FNA", "Tissue_genital",
+}
 
 # ==============================================================================
 # 4. Single Hydration Pass: Attach LIS JSON Data, Priorities, Schedules & Tuning
@@ -466,15 +476,25 @@ for spec_name, cfg in SPECIMEN_TYPES.items():
 
     # C. Empirical TAT / extended holds -> final_read & plate_read_schedule
     tat = raw_json.get("tat_metrics", {})
-    ext_frac = float(EXTENDED_HOLD_FRAC_BY_TYPE.get(spec_name, 0.0))
+    if spec_name in EXTENDED_HOLD_ELIGIBLE_TYPES:
+        ext_frac = float(tat.get("extended_fraction", 0.0) or 0.0)
+        if ext_frac <= 0.0:
+            ext_frac = float(EXTENDED_HOLD_FALLBACK_BY_TYPE.get(spec_name, 0.0))
+    else:
+        ext_frac = 0.0
+
     ext_hrs = tuple(tat.get("extended_hours", (0, 0)))
     if ext_frac > 0.0 and ext_hrs == (0, 0):
-        ext_hrs = (312, 336)  # fallback ~13-14 day hold if JSON extended_hours is (0, 0)
+        ext_hrs = (327.0, 340.0)  # fallback ~14-day hold if small-N JSON has (0, 0)
     pos_delay = float(tat.get("positive_delay_hours", 0.0) or 0.0)
 
     bf_ext_frac = ext_frac if spec_name == "BodyFluid" else 0.0
     bf_ext_hrs = ext_hrs if spec_name == "BodyFluid" else (0, 0)
-    final_read = {"hold_hours": (1, 2), "extended_fraction": 0.0, "extended_hours": (0, 0)}
+    final_read = {
+        "hold_hours": (1, 2),
+        "extended_fraction": bf_ext_frac,
+        "extended_hours": bf_ext_hrs,
+    }
     if pos_delay > 0:
         final_read["positive_delay_hours"] = (max(0.0, pos_delay - 2.0), pos_delay + 2.0)
     cfg["final_read"] = final_read
