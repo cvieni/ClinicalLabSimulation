@@ -563,8 +563,8 @@ def _merge_urine_with_uofu(spec_key: str, arup_cfg_key: str, uofu_cfg_key: str):
     spec["weekday_daily_volume_mean"] = float(arup.get("weekday_daily_volume_mean", v_arup)) + float(uofu.get("weekday_daily_volume_mean", v_uofu))
     spec["weekend_daily_volume_mean"] = float(arup.get("weekend_daily_volume_mean", v_arup)) + float(uofu.get("weekend_daily_volume_mean", v_uofu))
 
-    spec = SPECIMEN_TYPES[spec_key]
-    spec["daily_volume_mean"] = v_tot
+    # spec = SPECIMEN_TYPES[spec_key]
+    # spec["daily_volume_mean"] = v_tot
 
     # Volume-weight weekday and weekend hourly arrival weights
     for day_type, w_key in (("weekday", "hourly_weights_weekday"), ("weekend", "hourly_weights_weekend")):
